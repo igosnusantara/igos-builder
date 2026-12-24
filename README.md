@@ -29,7 +29,6 @@ Pemisahan ini dilakukan secara bersih agar:
 | `base` | `multi-user.target` | **IGN26 Base/Core** — Live ISO/image minimal tanpa GUI | Tidak disertakan |
 | `server` | `multi-user.target` | **IGN26 Server Installer** — Lingkungan minimal dengan `anaconda-tui` + contoh Kickstart (`builder/profiles/server/kickstart/ign26-server.ks`) | Opsional (dikomentari di Kickstart) |
 | `igos` *(default)* | `graphical.target` | **IGOS Nusantara 26 Desktop** (BAYU + Nabau + lapis) | `https://repo.igos-nusantara.or.id/26/bayu/` |
-| `almalinux` | `graphical.target` | **AlmaLinux 10 (BAYU)** | `https://repo.igos-nusantara.or.id/26/bayu/` |
 
 ---
 
