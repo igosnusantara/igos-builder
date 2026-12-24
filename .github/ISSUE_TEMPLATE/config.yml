@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Dokumentasi & Cara Build ISO
-    url: https://github.com/igos-nusantara/igos-builder/blob/main/README.md
+    url: https://github.com/igosnusantara/igos-builder/blob/main/README.md
     about: Baca README, syarat Podman, dan daftar profil (base, server, igos, almalinux) sebelum melapor.
   - name: Bug / Pengembangan BAYU Desktop
     url: https://github.com/igos-nusantara/bayu/issues
     about: Masalah fitur/UI BAYU Desktop dilaporkan langsung ke repositori asli igos-nusantara/bayu.
   - name: Diskusi / Tanya Jawab
-    url: https://github.com/igos-nusantara/igos-builder/discussions
+    url: https://github.com/igosnusantara/igos-builder/discussions
     about: Untuk pertanyaan umum seputar build pipeline, kernel, dan varian ISO IGN26.
