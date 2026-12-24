@@ -32,6 +32,12 @@ baseurl=https://r2.igos-nusantara.or.id/26/ign/
 enabled=1
 gpgcheck=0
 
+[igos-devel]
+name=IGOS Nusantara 26 - Devel
+baseurl=https://repo.igos-nusantara.or.id/26/devel/
+enabled=1
+gpgcheck=0
+
 [igos-epel]
 name=IGOS Nusantara 26 - EPEL
 baseurl=https://r2.igos-nusantara.or.id/26/epel/

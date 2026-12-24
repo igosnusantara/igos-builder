@@ -41,6 +41,13 @@ gpgcheck=0
 skip_if_unavailable=1
 excludepkgs=kernel*
 
+[igos-devel]
+name=IGOS Nusantara 26 - Devel
+baseurl=https://repo.igos-nusantara.or.id/26/devel/
+enabled=1
+gpgcheck=0
+skip_if_unavailable=1
+
 [igos-epel]
 name=IGOS Nusantara 26 - EPEL
 metalink=https://mirrors.fedoraproject.org/metalink?repo=epel-10&arch=x86_64
