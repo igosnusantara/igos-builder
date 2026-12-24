@@ -10,6 +10,8 @@ source "$(dirname "$0")/lib.sh"
 [[ ${1:-} == --inside ]] || run_in_builder
 
 # --- inside the container ---------------------------------------------------
+START_EPOCH=$(date +%s)
+START_TIME=$(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S WIB')
 source /profile.conf
 dnf -y -q install grub2-tools grub2-tools-extra grub2-efi-x64-modules grub2-pc-modules \
   xorriso mtools squashfs-tools isomd5sum >/dev/null
@@ -80,3 +82,9 @@ grub2-mkrescue -o "$ISO" "$TREE" -- -volid "$ISO_LABEL" -hfsplus off
 # changes a disk (checkisomd5), as a copy on a USB stick can be damaged.
 implantisomd5 --force "$ISO" >/dev/null
 echo "Built $ISO ($(du -h "$ISO" | cut -f1), kernel $KVER)"
+END_EPOCH=$(date +%s)
+END_TIME=$(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S WIB')
+ELAPSED=$((END_EPOCH - START_EPOCH))
+printf 'Build started : %s\n' "$START_TIME"
+printf 'Build finished: %s\n' "$END_TIME"
+printf 'Elapsed time  : %02d:%02d:%02d (%d s)\n' $((ELAPSED/3600)) $(((ELAPSED%3600)/60)) $((ELAPSED%60)) "$ELAPSED"
