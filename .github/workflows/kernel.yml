@@ -1,10 +1,10 @@
-# Follows Fedora 44's kernel: when its updates (or updates-testing) have a
-# newer one than packaging/kernel/build-kernel.sh builds, it is rebuilt for
-# EL10 with kernel-local, wl is built for it, and
-# packaging/kernel/test-kernel.sh tests it (binder, PSI, the Wi-Fi drivers,
-# wl, a boot in QEMU). A kernel that passes comes as a
-# pull request that moves KERNEL to it, so the next release ships it; one
-# that fails comes as an issue with the test's log, and nothing changes.
+# Follows Fedora's kernel in Koji (https://koji.fedoraproject.org/koji/packageinfo?packageID=8):
+# when a newer completed stable build (non-RC) than packaging/kernel/build-kernel.sh
+# is available, it is rebuilt for AlmaLinux 10.3 (.ign26) with kernel-local,
+# wl is built for it, and packaging/kernel/test-kernel.sh tests it (binder, PSI,
+# the Wi-Fi drivers, wl, a boot in QEMU). A kernel that passes comes as a
+# pull request that moves KERNEL to it, so the next daily/release build ships
+# it; one that fails comes as an issue with the test's log, and nothing changes.
 name: Kernel
 
 on:
@@ -23,29 +23,69 @@ concurrency:
 
 jobs:
   follow:
-    runs-on: [self-hosted, bayu-builder]
+    runs-on: [self-hosted, igos-builder]
     timeout-minutes: 300
+    env:
+      BUILDER_IMAGE: igos-builder
     steps:
       - uses: actions/checkout@v4
 
-      - name: Find Fedora's kernel
+      - name: Find Fedora's kernel in Koji
         id: find
         run: |
           current=$(sed -n 's/^KERNEL=${KERNEL:-\(.*\)}$/\1/p' packaging/kernel/build-kernel.sh)
-          latest=$(for repo in updates updates/testing; do
-              curl -fsSL "https://dl.fedoraproject.org/pub/fedora/linux/$repo/44/Everything/source/tree/Packages/k/" || true
-            done | grep -o 'kernel-[0-9][^"]*\.fc44\.src\.rpm' | sed 's/^kernel-//; s/\.src\.rpm$//' | sort -uV | tail -1)
-          echo "current $current, Fedora $latest"
+          out=$(CURRENT="$current" python3 - <<'PY'
+          import os, re, xmlrpc.client
+
+          def ver_key(ver_rel):
+              m = re.match(r'^([0-9]+(?:\.[0-9]+)*)-([0-9]+)\.fc([0-9]+)$', ver_rel)
+              if not m:
+                  return None
+              ver = tuple(int(x) for x in m.group(1).split('.'))
+              rel, fc = int(m.group(2)), int(m.group(3))
+              return (ver, fc, rel)
+
+          current = os.environ["CURRENT"]
+          cur_key = ver_key(current)
+          min_fc = cur_key[1] if cur_key else 46
+
+          # Koji Hub XML-RPC backs https://koji.fedoraproject.org/koji/packageinfo?packageID=8
+          # state=1 means COMPLETE. Ignore 0.rc*/0.git* prereleases (release >= 1).
+          hub = xmlrpc.client.ServerProxy("https://koji.fedoraproject.org/kojihub")
+          builds = hub.listBuilds({
+              "__starstar": True,
+              "packageID": 8,
+              "state": 1,
+              "queryOpts": {"order": "-completion_ts", "limit": 200},
+          })
+          best = None
+          best_key = None
+          for b in builds:
+              vr = f"{b['version']}-{b['release']}"
+              if not re.match(r'^[0-9]+\.[0-9]+\.[0-9]+-[1-9][0-9]*\.fc[0-9]+$', vr):
+                  continue
+              key = ver_key(vr)
+              if not key or key[1] < min_fc:
+                  continue
+              if best_key is None or key > best_key:
+                  best_key = key
+                  best = vr
+          if best:
+              newer = best if (cur_key is None or best_key > cur_key) else ""
+              print(f"{best}\t{newer}")
+          PY
+          )
+          IFS=$'\t' read -r latest candidate <<< "$out" || true
+          echo "current $current, Koji $latest"
           echo "current=$current" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          if [ -z "$latest" ] || [ "$latest" = "$current" ] ||
-             [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$current" ]; then
+          if [ -z "$candidate" ]; then
             echo "new=" >> "$GITHUB_OUTPUT"
-          elif gh pr list --state open --head "kernel-$latest" --json number -q '.[0].number' | grep -q .; then
-            echo "A pull request for $latest is open"
+          elif gh pr list --state open --head "kernel-$candidate" --json number -q '.[0].number' | grep -q .; then
+            echo "A pull request for $candidate is open"
             echo "new=" >> "$GITHUB_OUTPUT"
           else
-            echo "new=$latest" >> "$GITHUB_OUTPUT"
+            echo "new=$candidate" >> "$GITHUB_OUTPUT"
           fi
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,6 +95,7 @@ jobs:
         env:
           KERNEL: ${{ steps.find.outputs.new }}
         run: |
+          packaging/build-container.sh
           packaging/kernel/build-kernel.sh
           packaging/wl/build-wl.sh
 
@@ -83,18 +124,18 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           sed -i "s/^KERNEL=\${KERNEL:-.*}$/KERNEL=\${KERNEL:-$KERNEL}/" packaging/kernel/build-kernel.sh
-          git commit -qam "Kernel: Fedora $KERNEL for EL10"
+          git commit -qam "Kernel: Fedora $KERNEL for AlmaLinux 10.3"
           git push -q origin "$branch"
           {
-            echo "Fedora 44 has kernel \`$KERNEL\` (Bayu ships \`$CURRENT\`). It was built for EL10 with kernel-local and passed \`packaging/kernel/test-kernel.sh\`:"
+            echo "Fedora Koji (\`packageID=8\`) has kernel \`$KERNEL\` (Bayu ships \`$CURRENT\`). It was built for AlmaLinux 10.3 (\`.ign26\`) with kernel-local and passed \`packaging/kernel/test-kernel.sh\`:"
             echo
             echo '```'
             cat "$RUNNER_TEMP/kernel-test.log"
             echo '```'
             echo
-            echo "Merging it makes the next release ship it, with wl built for it. Try it on a MacBook with Broadcom Wi-Fi and a Realtek card first if you can."
+            echo "Check whether \`HEADERS\` in \`packaging/kernel/build-kernel.sh\` also needs bumping if the minor series changed. Merging this PR makes the next daily/release build ship it, with wl built for it. Try it on a MacBook with Broadcom Wi-Fi and a Realtek card first if you can."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --head "$branch" --title "Kernel: Fedora $KERNEL for EL10" --body-file "$RUNNER_TEMP/body.md"
+          gh pr create --head "$branch" --title "Kernel: Fedora $KERNEL for AlmaLinux 10.3" --body-file "$RUNNER_TEMP/body.md"
 
       - name: Report a failure
         if: failure() && steps.find.outputs.new != ''

@@ -18,7 +18,7 @@ done
 ((${#mounts[@]})) || exit 0
 
 # In the builder image, with rpm-sign added for the run.
-podman run --rm -i -e BAYU_REPO_GPG_KEY "${mounts[@]}" bayu-builder bash -Eeuo pipefail -s <<'EOF'
+podman run --rm -i -e BAYU_REPO_GPG_KEY "${mounts[@]}" "${BUILDER_IMAGE:-igos-builder}" bash -Eeuo pipefail -s <<'EOF'
 dnf -y -q install rpm-sign >/dev/null
 export GNUPGHOME=$(mktemp -d)
 gpg --batch --quiet --import <<<"$BAYU_REPO_GPG_KEY"

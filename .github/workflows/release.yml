@@ -1,31 +1,45 @@
-# A vX.Y.Z tag publishes the bayu-desktop .rpm and .src.rpm as a GitHub release
-# and the live ISO to R2 (repo/iso/nightly/ign26-bayu-harian-<timestamp>.iso,
-# copied to ign26-bayu-harian-latest.iso, with the index pages rebuilt). Runs on
-# the self-hosted runner on sj (label bayu-builder): the ISO needs a privileged
-# container, loop devices and disk.
-# A tag also adds its RPMs to the Bayu dnf repository on R2, repo/26/bayu, and
-# the IGOS mirror host pulls it (builder/publish-repo.sh, over the runner
-# user's SSH key).
+# Builds IGOS Nusantara 26 ISO images across variants (base, server, igos,
+# almalinux) and publishes them to Cloudflare R2 (repo/iso/nightly/).
+# BAYU Desktop RPMs are NOT built here; graphical profiles pull them from the
+# external repository https://repo.igos-nusantara.or.id/26/bayu/ maintained in
+# https://github.com/igos-nusantara/bayu/.
+#
+# Runs on a self-hosted runner labeled [self-hosted, igos-builder] (the ISO
+# needs a privileged container, loop devices and disk). Note: add the
+# igos-builder label to the runner before enabling this workflow.
 #
 # Secrets: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT, and
-# BAYU_REPO_GPG_KEY (the IGOS repository key, to sign the RPMs).
-name: Release
+# BAYU_REPO_GPG_KEY (the IGOS repository key, to sign kernel/companion RPMs).
+name: Build ISO
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Profile to build (base, server, igos, almalinux)
+        required: false
+        default: base
+        type: choice
+        options:
+          - base
+          - server
+          - igos
+          - almalinux
 
 permissions:
-  contents: write
+  contents: read
 
-concurrency: release
+concurrency: iso-build
 
 jobs:
-  release:
-    runs-on: [self-hosted, bayu-builder]
+  build:
+    runs-on: [self-hosted, igos-builder]
     timeout-minutes: 240
     env:
+      BUILDER_IMAGE: igos-builder
+      PROFILE: ${{ inputs.profile || 'igos' }}
       RCLONE_CONFIG_R2_TYPE: s3
       RCLONE_CONFIG_R2_PROVIDER: Cloudflare
       RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -34,50 +48,29 @@ jobs:
       RCLONE_CONFIG_R2_ACL: private
       RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
     steps:
-      # The ISO build writes out/ as root.
-      # A cancelled run leaves its build containers running (they hold CPU
-      # and disk); the runner takes one job at a time, so any left are stale.
       - name: Clear the last build
         run: |
-          podman ps -aq --filter ancestor=localhost/bayu-builder | xargs -r podman rm -f
-          sudo podman ps -aq --filter ancestor=localhost/bayu-builder | xargs -r sudo podman rm -f
+          podman ps -aq --filter ancestor=localhost/igos-builder | xargs -r podman rm -f
+          sudo podman ps -aq --filter ancestor=localhost/igos-builder | xargs -r sudo podman rm -f
           podman image prune -f >/dev/null
           sudo rm -rf out
 
-      # clean: false keeps the downloaded Skia between runs.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          clean: false
 
-      - name: Build RPMs
-        run: packaging/build-rpm.sh
+      - name: Build builder container
+        run: packaging/build-container.sh
 
-      # With the IGOS repository key, which installed systems check them against.
-      - name: Sign RPMs
-        env:
-          BAYU_REPO_GPG_KEY: ${{ secrets.BAYU_REPO_GPG_KEY }}
-        run: builder/sign-rpms.sh
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: Bayu ${{ github.ref_name }}
-          files: out/rpms/*.rpm
-          generate_release_notes: true
-
-      # AlmaLinux's kernel with binder, akmod-wl that builds for it, and
-      # usb_modeswitch, into out/repo: the ISO boots them, and a tag publishes
-      # them with the other RPMs.
+      # Fedora kernel (7.4 series from Koji packageID=8, dist .ign26) rebuilt
+      # for AlmaLinux 10.3 with binder, akmod-wl (.ign26), and usb_modeswitch
+      # (.ign26), into out/repo.
       - name: Build kernel
         run: |
           packaging/kernel/build-kernel.sh
           packaging/wl/build-wl.sh
           packaging/usb-modeswitch/build-usb-modeswitch.sh
 
-      # Binder, PSI, the Wi-Fi drivers and wl, before an ISO boots the kernel.
-      # A pass is kept with the build, so a kernel is tested once.
       - name: Test kernel
         run: |
           kernel=$(sed -n 's/^KERNEL=${KERNEL:-\(.*\)}$/\1/p' packaging/kernel/build-kernel.sh)
@@ -96,15 +89,17 @@ jobs:
         env:
           BAYU_REPO_GPG_KEY: ${{ secrets.BAYU_REPO_GPG_KEY }}
         run: |
-          packaging/fetch-lapis.sh
-          builder/sign-rpms.sh
-          PROFILE=igos builder/build-iso.sh
+          if [ "$PROFILE" = "igos" ] || [ "$PROFILE" = "almalinux" ]; then
+            packaging/fetch-lapis.sh
+          fi
+          builder/sign-rpms.sh out/repo
+          builder/build-iso.sh
 
       - name: Publish ISO
         run: builder/publish-nightly.sh
 
-      # The dnf repository installed systems update Bayu from.
-      - name: Publish to the Bayu repository
+      # On a v* tag, publish kernel & companion RPMs from out/repo to R2.
+      - name: Publish kernel RPMs to repository
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           BAYU_REPO_GPG_KEY: ${{ secrets.BAYU_REPO_GPG_KEY }}

@@ -15,7 +15,7 @@ set -Eeuo pipefail
 ROOT=$(realpath "$(dirname "$0")/../..")
 KERNEL_DIR=$(realpath "$1")
 
-podman run --rm -v "$KERNEL_DIR":/kernel:ro,Z -v "$ROOT/packaging/kernel":/src:ro,Z bayu-builder bash -euc '
+podman run --rm -v "$KERNEL_DIR":/kernel:ro,Z -v "$ROOT/packaging/kernel":/src:ro,Z "${BUILDER_IMAGE:-igos-builder}" bash -euc '
   cd /tmp
   for rpm in /kernel/kernel-modules*.rpm; do
     # Not internal: the tests of the kernel.

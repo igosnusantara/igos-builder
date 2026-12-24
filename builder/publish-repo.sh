@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Adds the binary RPMs of out/repo (bayu-desktop, nabau, lapis) to the Bayu dnf
-# repository on R2, repo/26/bayu (https://r2.igos-nusantara.or.id/26/bayu/),
-# then has the IGOS mirror host pull it into /var/www/html/26/bayu. R2 is the
-# source: the host's own daily sync of 26/ leaves bayu/ alone. Earlier
-# versions stay, for downgrades.
+# Adds the kernel and companion RPMs of out/repo (kernel, kernel-headers,
+# akmod-wl, usb_modeswitch, lapis) to the dnf repository on R2, repo/26/bayu
+# (https://r2.igos-nusantara.or.id/26/bayu/), then has the IGOS mirror host pull
+# it into /var/www/html/26/bayu. BAYU Desktop RPMs themselves are built and
+# published from https://github.com/igos-nusantara/bayu/. Earlier versions
+# stay, for downgrades.
 # Needs an rclone remote "r2" (RCLONE_CONFIG_R2_*, see release.yml), the
 # signing key (BAYU_REPO_GPG_KEY, see sign-rpms.sh) and SSH to the host.
 #   BAYU_REPO_HOST=user@host   default igos@103.175.219.85
+#   REPO_SUBPATH=26/bayu       bucket subpath under r2:repo/
 set -Eeuo pipefail
 ROOT=$(realpath "$(dirname "$0")/..")
 HOST=${BAYU_REPO_HOST:-igos@103.175.219.85}
@@ -20,7 +22,7 @@ repo=$(mktemp -d) && trap 'rm -rf "$repo"' EXIT
 cp "${rpms[@]}" "$repo/"
 # Every package in it signed, earlier releases included.
 "$ROOT/builder/sign-rpms.sh" "$repo"
-podman run --rm -v "$repo":/repo:Z bayu-builder createrepo_c -q --update /repo
+podman run --rm -v "$repo":/repo:Z "${BUILDER_IMAGE:-igos-builder}" createrepo_c -q --update /repo
 "$ROOT/builder/rclone.sh" sync "$repo" r2:repo/26/bayu --exclude index.html --checksum --stats-one-line -v
 
 # Its index.html pages, as builder/mkindex.py draws the bucket's; paths from

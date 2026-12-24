@@ -1,16 +1,17 @@
-# Build environment for Bayu: AlmaLinux 10 with the spec's BuildRequires and
-# the tools builder/ uses.
+# Build environment for igos-builder: AlmaLinux 10 (10.3 target) with the
+# tools needed to compose IGN26 ISOs/images and rebuild the kernel & companion
+# RPMs. BAYU Desktop packages are consumed externally from
+# https://repo.igos-nusantara.or.id/26/bayu/ (no desktop source builddeps here).
 ARG BASE=docker.io/almalinux/10-base:latest
 FROM ${BASE}
 # Empty: use the mirrorlists. Otherwise base URLs of an AlmaLinux / EPEL mirror.
 ARG ALMA_MIRROR=
 ARG EPEL_MIRROR=
-COPY bayu-desktop.spec /tmp/
 RUN if [ -n "$ALMA_MIRROR" ]; then sed -i -e 's/^mirrorlist=/#mirrorlist=/' \
       -e "s|^# *baseurl=https://repo.almalinux.org/almalinux|baseurl=$ALMA_MIRROR|" /etc/yum.repos.d/almalinux*.repo; fi && \
     dnf -y install epel-release dnf-plugins-core && dnf config-manager --set-enabled crb && \
     if [ -n "$EPEL_MIRROR" ]; then sed -i -e 's/^metalink=/#metalink=/' \
       -e "s|^# *baseurl=https://download.example/pub/epel|baseurl=$EPEL_MIRROR|" /etc/yum.repos.d/epel*.repo; fi && \
-    dnf -y install rpm-build createrepo_c qemu-img gdisk xfsprogs && \
-    dnf -y builddep /tmp/bayu-desktop.spec && \
+    dnf -y install rpm-build rpm-sign createrepo_c qemu-img gdisk xfsprogs \
+      curl python3 git tar gzip xz bzip2 findutils diffutils patch which && \
     dnf clean all

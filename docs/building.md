@@ -1,135 +1,93 @@
-# Building Bayu
+# Building with igos-builder
 
-Everything Bayu ships is built from this repository with `make`. Each target
-runs one of the scripts in `build.sh`, `packaging/` and `builder/`; the
-release workflow (`.github/workflows/release.yml`) runs the same scripts in
-the same order, so a local build is what a release builds.
+Everything `igos-builder` produces is built from this repository with `make`.
+Each target runs one of the scripts in `packaging/` and `builder/`; the
+workflow (`.github/workflows/release.yml`) runs the same scripts in the same
+order, so a local build matches CI.
+
+BAYU Desktop itself is **not** built here; graphical profiles (`igos`,
+`almalinux`) install `bayu-desktop`, `nabau`, etc. directly from the external
+repository `https://repo.igos-nusantara.or.id/26/bayu/` maintained in
+[igos-nusantara/bayu](https://github.com/igos-nusantara/bayu/).
 
 ```shell
-make            # lists the targets
-make all        # every package, then the live ISO
+make                  # lists the targets
+make all PROFILE=base # builder + kernel packages, then the Base/Core live ISO
 ```
 
 ## Requirements
 
-- A Linux host with **Podman**. The packages and images are built inside an
-  AlmaLinux 10 container (`packaging/Containerfile`, image `bayu-builder`),
+- A Linux host with **Podman**. Packages and images are built inside the
+  AlmaLinux 10 container (`packaging/Containerfile`, image `igos-builder`),
   so the host distribution does not matter.
 - **sudo** for the ISO and disk image (loop devices, a privileged container).
-- **KVM** and QEMU to boot them (`make vm`, `make iso-vm`, `make e2e`,
-  `make kernel-test`).
-- Plenty of disk space: the kernel build is the largest.
-
-The first build downloads and compiles Skia (for `bayu-toolkit`) and takes a
-while; later builds reuse it.
+- **KVM** and **QEMU** to boot and test them (`make vm`, `make iso-vm`,
+  `make e2e`, `make kernel-test`).
 
 ## Outputs
 
 | Path | What |
 |---|---|
-| `out/rpms/` | `bayu-desktop`, `nabau` .rpm and .src.rpm |
-| `out/repo/` | a dnf repository of everything the system installs from this build: the RPMs above, the kernel, `wl`, `usb_modeswitch`, lapis |
-| `out/igos-bayu-live.iso` | the live ISO (`PROFILE=almalinux`: `out/alma-bayu-live.iso`) |
-| `out/igos-bayu.qcow2` | the disk image |
-| `build/`, `out/stage/` | the development build of `make desktop` |
-| `~/.cache/bayu-kernel/`, `~/.cache/bayu-wl/`, ... | kernel, wl and usb_modeswitch builds, reused until their version changes |
+| `out/repo/` | Local dnf repository of kernel & companion RPMs built here: `kernel`, `kernel-headers`, `akmod-wl`, `usb_modeswitch`, `lapis` |
+| `out/ign26-base-live.iso` | Live ISO for `PROFILE=base` (Base/Core) |
+| `out/ign26-server-live.iso` | Live ISO for `PROFILE=server` (Server Installer) |
+| `out/igos-bayu-live.iso` | Live ISO for `PROFILE=igos` (Desktop via external BAYU repo) |
+| `out/alma-bayu-live.iso` | Live ISO for `PROFILE=almalinux` |
+| `out/<IMAGE_NAME>.qcow2` | Disk image built by `make image` |
+| `~/.cache/bayu-kernel/`, `~/.cache/bayu-wl/`, ... | Cached kernel, `wl`, and `usb_modeswitch` builds, reused until version/cache key changes |
 
 ## Targets
 
-### Packages
+### Builder & Kernel Packages
 
 | Target | Runs | Does |
 |---|---|---|
-| `make rpm` | `packaging/build-rpm.sh` | Builds the `bayu-builder` container and the `bayu-desktop` and `nabau` RPMs into `out/rpms` and `out/repo`. A `vX.Y.Z` tag on HEAD gives version X.Y.Z-1; otherwise a dated snapshot of the last tag. |
-| `make kernel` | `packaging/kernel/build-kernel.sh`, `packaging/wl/build-wl.sh`, `packaging/usb-modeswitch/build-usb-modeswitch.sh` | AlmaLinux's kernel rebuilt with `packaging/kernel/kernel-local` and `cs8409-macbookpro.patch`; RPM Fusion's `wl` for it; Fedora's `usb_modeswitch`. |
-| `make kernel-test` | `packaging/kernel/test-kernel.sh` | Checks the kernel build before anything uses it: its config (binder, PSI), every driver of `wireless-modules.txt`, MacBook Pro keyboard and sound, that `wl` builds, and that it boots in QEMU and loads them. A pass is remembered next to the build. |
-| `make lapis` | `packaging/fetch-lapis.sh` | Adds the latest lapis release (Android apps), checked against its `SHA256SUMS`. `packaging/fetch-lapis.sh 0.7.0` takes a given version. |
-| `make packages` | | `rpm`, `kernel`, `kernel-test` and `lapis`. |
-| `make sign` | `builder/sign-rpms.sh` | Signs `out/rpms` and `out/repo` with the IGOS repository key, from `BAYU_REPO_GPG_KEY`. Only releases need it. |
+| `make builder` | `packaging/build-container.sh` | Builds the lightweight `igos-builder` Podman container image. |
+| `make kernel` | `packaging/kernel/build-kernel.sh`, `packaging/wl/build-wl.sh`, `packaging/usb-modeswitch/build-usb-modeswitch.sh` | Fedora Koji kernel (7.4 series, `kernel-7.4.0-59.fc46`) rebuilt for AlmaLinux 10.3 as `kernel-7.4.0-59.ign26.<arch>.rpm` (dist `.ign26`, no `buildid`) with `packaging/kernel/kernel-local` and `cs8409-macbookpro.patch`, plus `kernel-headers-7.4.0-59.ign26.<arch>.rpm`; RPM Fusion's `wl` (dist `.ign26`); Fedora's `usb_modeswitch` (dist `.ign26`). |
+| `make kernel-test` | `packaging/kernel/test-kernel.sh` | Checks the kernel build before anything uses it: config (binder, PSI), `wireless-modules.txt`, MacBook Pro keyboard/sound, `wl` & NVIDIA akmod build, and QEMU boot. |
+| `make lapis` | `packaging/fetch-lapis.sh` | Adds the latest `lapis` release (for graphical profiles), verified against `SHA256SUMS`. |
+| `make packages` | | `builder`, `kernel`, `kernel-test`, and `lapis`. |
+| `make sign` | `builder/sign-rpms.sh` | Signs `out/repo` with the IGOS repository key (`BAYU_REPO_GPG_KEY`). |
 
-### System
+### System Images
 
 | Target | Runs | Does |
 |---|---|---|
-| `make iso` | `builder/build-iso.sh` | The live ISO of `PROFILE` (`igos` by default, or `almalinux`), from `out/repo` and the profile's repositories. It boots on BIOS and UEFI, from a DVD or a USB stick written with `dd`, and carries its own checksum for the installer's media check. |
-| `make image` | `builder/build-image.sh` | A bootable disk image of `PROFILE`. |
+| `make iso` | `builder/build-iso.sh` | Builds the live ISO of `PROFILE` (`base`, `server`, `igos`, `almalinux`), using `out/repo` and the profile's repositories. |
+| `make image` | `builder/build-image.sh` | Builds a bootable qcow2 disk image of `PROFILE`. |
 | `make all` | | `packages`, then `iso`. |
 
-### Running and testing
+### Running and Testing
 
 | Target | Runs | Does |
 |---|---|---|
-| `make vm` | `builder/run-vm.sh` | Boots the disk image, screen over VNC on the Tailscale address (`VNC_ADDR`, `VNC_DISPLAY`). |
-| `make iso-vm` | `UEFI=yes builder/run-vm.sh` | Boots the live ISO with UEFI firmware, as a Mac would. |
-| `make serve` | `packaging/serve-repo.sh` | Serves `out/repo` over HTTP (port 8090), so running systems take new builds with `sudo dnf upgrade --refresh` instead of a new image. |
-| `make e2e` | `tests/installer/e2e.py` | Installs the ISO in VMs through the installer's window and checks what it installed; `SCENARIOS="blank luks"` picks scenarios (`tests/installer/e2e.py --list`). See `tests/installer/README.md`. |
-
-### Development
-
-| Target | Runs | Does |
-|---|---|---|
-| `make desktop` | `build.sh` | Builds the components on this host into `STAGE` (`out/stage`), each finding the ones before it there; `COMPONENTS="terminal settings"` builds only those. Needs their build dependencies on the host: on AlmaLinux 10, `sudo dnf builddep packaging/bayu-desktop.spec`. |
-| `make clean` | | Removes `build/` and `out/`; the caches in `~/.cache` stay. |
+| `make vm` | `builder/run-vm.sh` | Boots the disk image over VNC (`VNC_ADDR`, `VNC_DISPLAY`). |
+| `make iso-vm` | `UEFI=yes builder/run-vm.sh` | Boots the live ISO with UEFI firmware. |
+| `make serve` | `packaging/serve-repo.sh` | Serves `out/repo` over HTTP (port 8090). |
+| `make e2e` | `tests/installer/e2e.py` | Runs end-to-end installer tests in QEMU VMs. |
 
 ## Variables
 
 | Variable | Default | For |
 |---|---|---|
-| `PROFILE` | `igos` | `iso`, `image`, `vm`, `iso-vm`, `e2e`: the profile in `builder/profiles/` |
-| `ISO`, `IMAGE` | from the profile's `IMAGE_NAME` | the file `vm`, `iso-vm` and `e2e` use |
-| `STAGE`, `COMPONENTS` | `out/stage`, all | `desktop` |
-| `SCENARIOS` | all | `e2e` |
-| `CONFIG`, `REPOS` | the profile's | another `profile.conf` or `repos.d` for `iso` and `image` |
-| `KERNEL`, `BUILD` | in `build-kernel.sh` | `kernel`: another Fedora kernel (Koji), or Bayu's build number of it |
-| `WL_BUILD` | in `build-wl.sh` | `kernel`: Bayu's build number of akmod-wl |
-| `ALMA_MIRROR`, `EPEL_MIRROR` | | `rpm`: mirrors for the build container |
+| `PROFILE` | `igos` | `iso`, `image`, `vm`, `iso-vm`, `e2e`: `base`, `server`, `igos`, or `almalinux` |
+| `BUILDER_IMAGE` | `igos-builder` | Podman image name |
+| `ISO`, `IMAGE` | from profile's `IMAGE_NAME` | Target file for `vm`, `iso-vm`, `e2e` |
+| `CONFIG`, `REPOS` | from `PROFILE` | Override `profile.conf` or `repos.d` |
+| `BAYU_REPO_URL` | `https://repo.igos-nusantara.or.id/26/bayu/` | Override external BAYU Desktop repo URL |
+| `KERNEL`, `BUILD`, `DIST` | in `build-kernel.sh` | `kernel`: Fedora Koji kernel version, cache key, and `.ign26` dist tag |
+| `WL_BUILD` | in `build-wl.sh` | `kernel`: cache key for `akmod-wl` |
+| `ALMA_MIRROR`, `EPEL_MIRROR` | | `builder`: mirrors for the build container |
 | `BAYU_REPO_GPG_KEY` | | `sign` |
 
-Variables go on the command line (`make iso PROFILE=almalinux`) or in the
-environment; the scripts read the same names.
+## Changing the Kernel
 
-## Changing the kernel
-
-- A config option: add it to `packaging/kernel/kernel-local`, which the
-  kernel spec merges over Fedora's config. The spec checks every
-  architecture's config: an option that brings new ones needs them set
-  too (`# CONFIG_X is not set`), or the build stops at %prep.
-- A source change: `packaging/kernel/cs8409-macbookpro.patch` is applied by
-  the kernel spec as `linux-kernel-test.patch`; changes go into it, as one
-  patch with `a/` and `b/` paths from the kernel tree.
-- Either way, raise `BUILD` in `build-kernel.sh`: the build is cached by
-  kernel version and `BUILD`, and the new release must sort above the last.
-- Add a check for it to `packaging/kernel/test-kernel.sh`, then
-  `make kernel kernel-test`.
-- `make kernel` writes the build's whole config to
-  `packaging/kernel/config-x86_64`, and its driver database to
-  `packaging/kernel/drivers.db` (`driver-db.sh`: the firmware each module
-  loads and its package, the modules outside `kernel-modules`, and the
-  proprietary drivers of `proprietary-drivers`, as NVIDIA's), which Settings >
-  Drivers & Hardware reads; commit both with the change, so the difference to
-  the last kernel shows in the diff.
-
-The kernel is Fedora's (its source RPM from Koji), built for EL10 with the
-Fedora config (issue #133). A workflow opens a pull request when Fedora 44
-publishes a newer kernel, after building and testing it. A change to
-`packaging/wl`'s patches raises `WL_BUILD` in `build-wl.sh`, so installed
-systems get the new akmod-wl.
-
-## Releases
-
-A `vX.Y.Z` tag starts the release workflow on the self-hosted runner. It runs
-`make packages`, `make sign` and `make iso` in effect, then:
-
-- publishes the RPMs as a GitHub release;
-- uploads the ISO to R2 as `iso/nightly/ign26-bayu-harian-<timestamp>.iso`
-  and `ign26-bayu-harian-latest.iso` (`builder/publish-nightly.sh`);
-- adds the RPMs to the Bayu dnf repository, `repo/26/bayu` on R2, which the
-  IGOS mirror host then pulls (`builder/publish-repo.sh`).
-
-Publishing needs the R2 credentials and the signing key, which only the
-workflow has.
-
-IGOS Nusantara's own packages (`ign-release`, `ign-logos`, `ign-config`...)
-are built and published from
-[igos-nusantara/ign-packages](https://github.com/igos-nusantara/ign-packages)
-with its `build.sh` and `publish.sh`.
+- Config options go in `packaging/kernel/kernel-local`.
+- Source patches go in `packaging/kernel/cs8409-macbookpro.patch`.
+- Raise `BUILD` in `build-kernel.sh` to invalidate the local build cache.
+- Daily/nightly builds use **Linux kernel 7.4** on an **AlmaLinux 10.3** base,
+  built from Fedora Koji (`kernel-7.4.0-59.fc46` and `kernel-headers-7.4.0-59.fc46`)
+  with dist `.ign26` (`kernel-7.4.0-59.ign26.x86_64.rpm`).
+- `.github/workflows/kernel.yml` periodically checks
+  [Fedora Koji (`packageID=8`)](https://koji.fedoraproject.org/koji/packageinfo?packageID=8)
+  and opens a pull request when a newer completed stable kernel is available.

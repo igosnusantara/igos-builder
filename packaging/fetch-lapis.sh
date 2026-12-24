@@ -14,5 +14,5 @@ curl -fsSL -o "$tmp/$RPM" "$URL/$RPM"
 curl -fsSL -o "$tmp/SHA256SUMS" "$URL/SHA256SUMS"
 (cd "$tmp" && grep " $RPM\$" SHA256SUMS | sha256sum -c --quiet)
 mkdir -p "$ROOT/out/repo" && rm -f "$ROOT"/out/repo/lapis-*.rpm && cp "$tmp/$RPM" "$ROOT/out/repo/"
-podman run --rm -v "$ROOT/out/repo":/repo:Z bayu-builder createrepo_c -q --update /repo
+podman run --rm -v "$ROOT/out/repo":/repo:Z "${BUILDER_IMAGE:-igos-builder}" createrepo_c -q --update /repo
 echo "Added $RPM to out/repo"

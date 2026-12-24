@@ -1,5 +1,6 @@
-# IGOS Nusantara 26 (AlmaLinux 10 based), all from R2. Repos left disabled
-# can be enabled.
+# IGOS Nusantara 26 (AlmaLinux 10.3 based; daily builds use Fedora Koji kernel
+# 7.4 series, tracked at https://koji.fedoraproject.org/koji/packageinfo?packageID=8),
+# all from R2. Repos left disabled can be enabled.
 [igos-baseos]
 name=IGOS Nusantara 26 - BaseOS
 baseurl=https://r2.igos-nusantara.or.id/26/BaseOS/

@@ -1,4 +1,0 @@
-{
-    "Keys": [ "heif", "heic", "avif" ],
-    "MimeTypes": [ "image/heif", "image/heic", "image/avif" ]
-}

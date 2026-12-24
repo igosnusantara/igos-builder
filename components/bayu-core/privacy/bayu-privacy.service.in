@@ -1,9 +1,0 @@
-[Unit]
-Description=Bayu camera and microphone switches
-
-[Service]
-Type=dbus
-BusName=org.bayu.Privacy
-ExecStart=@CMAKE_INSTALL_FULL_LIBEXECDIR@/bayu-privacy
-StateDirectory=bayu-privacy
-Restart=on-failure

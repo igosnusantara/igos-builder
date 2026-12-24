@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a bootable disk image (qcow2, BIOS/GPT) of a profile in
-# builder/profiles/: PROFILE=igos (default) or PROFILE=almalinux.
+# builder/profiles/: PROFILE=base|server|igos|almalinux (default: igos).
 # Output: out/<IMAGE_NAME>.qcow2. See lib.sh for CONFIG and REPOS.
 set -Eeuo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -54,8 +54,8 @@ EOF
 chr dracut --force --no-hostonly --regenerate-all
 chr grub2-install --target=i386-pc "$LOOP"
 chr grub2-mkconfig -o /boot/grub2/grub.cfg
-# A fresh image has one kernel (dnf picks the highest, Bayu's binder kernel when
-# bayu.repo carries it); make it the saved default, which GRUB_DEFAULT=saved reads.
+# A fresh image has one kernel (dnf picks the highest, e.g. igos-builder's
+# kernel 7.4 .ign26 when out/repo carries it); make it the saved default.
 chr grubby --set-default "$(ls -v "$MNT"/boot/vmlinuz-* | grep -v rescue | tail -1 | sed "s|^$MNT||")"
 
 cleanup

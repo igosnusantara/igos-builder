@@ -1,9 +1,9 @@
-# Bayu packages: out/repo (mounted at /repo) while the image is built; the
-# installed system gets BAYU_REPO_URL of profile.conf instead, its packages
-# signed with the IGOS repository key.
+# External BAYU Desktop repository (developed and published separately at
+# https://github.com/igos-nusantara/bayu/). igos-builder consumes BAYU RPMs
+# directly from this repository instead of local source components.
 [bayu]
-name=Bayu
-baseurl=file:///repo
+name=Bayu Desktop (IGOS Nusantara 26)
+baseurl=https://repo.igos-nusantara.or.id/26/bayu/
 enabled=1
 gpgcheck=1
 gpgkey=https://r2.igos-nusantara.or.id/26/RPM-GPG-KEY-IGN-REPO

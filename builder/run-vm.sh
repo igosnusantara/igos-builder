@@ -34,7 +34,7 @@ if [[ ${UEFI:-no} == yes ]]; then
 fi
 
 echo "VNC: $VNC_ADDR:$((5900 + VNC_DISPLAY))"
-exec qemu-system-x86_64 -name bayu -machine q35,accel=kvm -cpu host -smp "${CPUS:-4}" -m "${MEM:-4G}" \
+exec qemu-system-x86_64 -name igos-builder -machine q35,accel=kvm -cpu host -smp "${CPUS:-4}" -m "${MEM:-4G}" \
   "${FIRMWARE[@]}" "${DISK[@]}" \
   -nic user,model=virtio-net-pci "${GPU[@]}" -vnc "$VNC_ADDR:$VNC_DISPLAY" \
   -device qemu-xhci -device usb-tablet -audiodev none,id=snd \

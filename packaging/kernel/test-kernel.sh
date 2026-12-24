@@ -19,7 +19,7 @@ work=$(mktemp -d) && trap 'rm -rf "$work"' EXIT
 cp "$ROOT/packaging/kernel/wireless-modules.txt" "$work/"
 
 # 1-3, and the initramfs of 4, in the builder.
-podman run --rm --network host -v "$KERNEL_DIR":/kernel:ro,Z -v "$WL_DIR":/wl:ro,Z -v "$work":/work:Z bayu-builder bash -euc '
+podman run --rm --network host -v "$KERNEL_DIR":/kernel:ro,Z -v "$WL_DIR":/wl:ro,Z -v "$work":/work:Z "${BUILDER_IMAGE:-igos-builder}" bash -euc '
   fail() { echo "FAIL: $*"; exit 1; }
   cd /kernel
   core=$(ls kernel-core-*.rpm | head -1)

@@ -1,5 +1,0 @@
-[D-BUS Service]
-Name=org.bayu.Privacy
-Exec=@CMAKE_INSTALL_FULL_LIBEXECDIR@/bayu-privacy
-User=root
-SystemdService=bayu-privacy.service

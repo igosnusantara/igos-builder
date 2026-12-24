@@ -10,6 +10,10 @@ on:
       until:
         description: The last ISO to delete, as ign26-bayu-harian-20261027-0853.iso
         required: true
+      prefix:
+        description: ISO filename prefix (e.g. ign26-base-harian, ign26-server-harian, ign26-bayu-harian)
+        required: false
+        default: ign26-bayu-harian
 
 permissions:
   contents: read
@@ -18,7 +22,7 @@ concurrency: release
 
 jobs:
   prune:
-    runs-on: [self-hosted, bayu-builder]
+    runs-on: [self-hosted, igos-builder]
     timeout-minutes: 30
     env:
       RCLONE_CONFIG_R2_TYPE: s3
@@ -33,4 +37,5 @@ jobs:
       - name: Prune
         env:
           UNTIL: ${{ inputs.until }}
+          PREFIX: ${{ inputs.prefix || 'ign26-bayu-harian' }}
         run: builder/publish-nightly.sh --prune "$UNTIL"

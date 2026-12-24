@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   mirror:
-    runs-on: [self-hosted, bayu-builder]
+    runs-on: [self-hosted, igos-builder]
     timeout-minutes: 120
     env:
       RCLONE_CONFIG_R2_TYPE: s3

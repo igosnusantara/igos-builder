@@ -3,7 +3,7 @@
 # `sudo dnf upgrade --refresh` instead of a new image. Listens on this host's
 # Tailscale address only (or ADDR); point systems at it with BAYU_REPO_URL in
 # a builder profile, or a repo file:
-#   [bayu-dev]
+#   [igos-local-dev]
 #   baseurl=http://<address>:8090/
 #   gpgcheck=0
 set -Eeuo pipefail
