@@ -37,8 +37,9 @@ skip_if_unavailable=1
 [igos-devel]
 name=IGOS Nusantara 26 - Devel
 baseurl=https://repo.igos-nusantara.or.id/26/devel/
-enabled=0
+enabled=1
 gpgcheck=1
+gpgkey=https://repo.igos-nusantara.or.id/26/ign/RPM-GPG-KEY-IGN-REPO
 skip_if_unavailable=1
 
 [igos-epel]
@@ -71,7 +72,7 @@ gpgcheck=1
 [igos-rpmfusion]
 name=IGOS Nusantara 26 - RPM Fusion
 baseurl=https://repo.igos-nusantara.or.id/26/rpmfusion/
-enabled=0
+enabled=1
 gpgcheck=1
 gpgkey=https://download1.rpmfusion.org/free/el/RPM-GPG-KEY-rpmfusion-free-el-10
        https://download1.rpmfusion.org/nonfree/el/RPM-GPG-KEY-rpmfusion-nonfree-el-10
