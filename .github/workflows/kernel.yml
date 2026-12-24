@@ -127,7 +127,7 @@ jobs:
           git commit -qam "Kernel: Fedora $KERNEL for AlmaLinux 10.3"
           git push -q origin "$branch"
           {
-            echo "Fedora Koji (\`packageID=8\`) has kernel \`$KERNEL\` (Bayu ships \`$CURRENT\`). It was built for AlmaLinux 10.3 (\`.ign26\`) with kernel-local and passed \`packaging/kernel/test-kernel.sh\`:"
+            echo "Fedora Koji (\`packageID=8\`) has kernel \`$KERNEL\` (IGN26 ships \`$CURRENT\`). It was built for AlmaLinux 10.3 (\`.ign26\`) with kernel-local and passed \`packaging/kernel/test-kernel.sh\`:"
             echo
             echo '```'
             cat "$RUNNER_TEMP/kernel-test.log"
@@ -144,10 +144,10 @@ jobs:
           KERNEL: ${{ steps.find.outputs.new }}
         run: |
           {
-            echo "Fedora's kernel \`$KERNEL\` did not pass Bayu's kernel test, so Bayu stays on its kernel. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "Fedora's kernel \`$KERNEL\` did not pass igos-builder's kernel test, so IGN26 stays on its kernel. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo
             echo '```'
             tail -60 "$RUNNER_TEMP/kernel-test.log" 2>/dev/null || echo "The build failed before the test."
             echo '```'
           } > "$RUNNER_TEMP/issue.md"
-          gh issue create --title "Kernel $KERNEL fails Bayu's kernel test" --body-file "$RUNNER_TEMP/issue.md"
+          gh issue create --title "Kernel $KERNEL fails igos-builder's kernel test" --body-file "$RUNNER_TEMP/issue.md"
