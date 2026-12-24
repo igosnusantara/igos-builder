@@ -1,6 +1,6 @@
 # igos-builder
 
-**igos-builder** adalah repositori *build pipeline* dan *ISO compose* untuk meracik berbagai varian **IGOS Nusantara 26 (IGN26)** berbasis **AlmaLinux 10.3** dengan **Linux kernel 7.4 (`.ign26`)** — meliputi varian **Base/Core**, **Server Installer**, **IGN26 Desktop (BAYU)**, dan **AlmaLinux 10**.
+**igos-builder** adalah repositori *build pipeline* dan *ISO compose* untuk meracik berbagai varian **IGOS Nusantara 26 (IGN26)** berbasis **AlmaLinux 10.3** dengan **Linux kernel 7.4 (`.ign26`)** — meliputi varian **Base/Core**, **Server Installer**, dan **IGN26 Desktop (BAYU)**.
 
 Repositori ini difokuskan khusus untuk:
 - menyusun *live ISO* dan *disk image* (`.qcow2`) multi-varian IGN26;
