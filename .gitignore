@@ -1,3 +1,30 @@
-build/
+# Kunci GPG & Kredensial (Wajib)
+*.asc
+*.gpg
+*.key
+*.pem
+.gnupg*/
+*.env
+
+# Output Build ISO & Repo Lokal
 out/
-__pycache__/
+build/
+work/
+rootfs/
+installroot/
+repodata/
+*.iso
+*.sha256
+*.rpm
+*.src.rpm
+*.squashfs
+*.img
+
+# Cache, Arsip & Log
+.cache/
+*.tar*
+*.tgz
+*.log
+*.tmp
+*.bak
+.aider*

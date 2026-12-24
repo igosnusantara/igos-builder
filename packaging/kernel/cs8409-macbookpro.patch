@@ -11,7 +11,7 @@ linux-kernel-test.patch.
 diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cirrus_apple.h
 --- a/sound/hda/codecs/cirrus/cirrus_apple.h	1970-01-01 07:00:00.000000000 +0700
 +++ b/sound/hda/codecs/cirrus/cirrus_apple.h	2026-11-01 09:19:07.978796542 +0700
-@@ -0,0 +1,3245 @@
+@@ -0,0 +1,3250 @@
 +//#include <linux/ctype.h>
 +#include <linux/timer.h>
 +#include <linux/bitops.h>
@@ -867,12 +867,11 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +static struct hda_jack_tbl *
 +cs8409_any_jack_tbl_get_from_nid(struct hda_codec *codec, hda_nid_t nid)
 +{
-+        struct hda_jack_tbl *jack = codec->jacktbl.list;
-+        int i;
++        struct hda_jack_tbl *jack;
 +
-+        if (!nid || !jack)
++        if (!nid)
 +                return NULL;
-+        for (i = 0; i < codec->jacktbl.used; i++, jack++)
++        for (jack = codec->jacktbl; jack; jack = jack->next)
 +                if (jack->nid == nid)
 +                        return jack;
 +        return NULL;
@@ -893,7 +892,7 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +
 +        if (jack)
 +                return jack;
-+        jack = snd_array_new(&codec->jacktbl);
++        jack = kzalloc(sizeof(*jack), GFP_KERNEL);
 +        if (!jack)
 +                return NULL;
 +        jack->nid = nid;
@@ -901,6 +900,12 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +        jack->dev_id = dev_id;
 +#endif
 +        jack->jack_dirty = 1;
++        if (!codec->jacktbl)
++                codec->jacktbl = jack;
++        else
++                codec->jacktbl_last->next = jack;
++        codec->jacktbl_last = jack;
++        codec->jacktbl_used++;
 +        if (existing_nid_jack) {
 +                jack->tag = existing_nid_jack->tag;
 +
@@ -911,7 +916,7 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +                 */
 +                jack->jack_detect = existing_nid_jack->jack_detect;
 +        } else {
-+                jack->tag = codec->jacktbl.used;
++                jack->tag = codec->jacktbl_used;
 +        }
 +        //// use this to prevent AC_VERB_GET_PIN_SENSE (f09) verbs being sent - not seen in OSX logs
 +        // well it does but it also makes the jack seem permanently connected
@@ -941,11 +946,11 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +// quick debug callback list function
 +void cs_8409_dump_callback(struct hda_codec *codec)
 +{
-+        struct hda_jack_tbl *jack = codec->jacktbl.list;
-+        int i;
++        struct hda_jack_tbl *jack;
++        int i = 0;
 +        struct hda_jack_callback *cb;
 +
-+        for (i = 0; i < codec->jacktbl.used; i++, jack++) {
++        for (jack = codec->jacktbl; jack; jack = jack->next, i++) {
 +                for (cb = jack->callback; cb; cb = cb->next) {
 +		        printk("snd_hda_intel: cs_8409_dump_callback jack num %d nid 0x%02x tag 0x%08x func %pF\n",i,jack->nid,jack->tag,cb->func);
 +                }
@@ -3053,7 +3058,7 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +
 +        // the jack detect enable callback can be either in PRE_PROBE or PROBE phase
 +
-+        myprintk("snd_hda_intel: cs 8409 jack used %d\n",codec->jacktbl.used);
++        myprintk("snd_hda_intel: cs 8409 jack used %d\n",codec->jacktbl_used);
 +
 +        // we need to figure out how to setup the jack detect callback
 +        // not clear what nid should be used - 0x01 or 0x47
@@ -3145,7 +3150,7 @@ diff -ruN a/sound/hda/codecs/cirrus/cirrus_apple.h b/sound/hda/codecs/cirrus/cir
 +	snd_hda_codec_set_name(codec, "CS8409/CS42L83");
 +
 +
-+	myprintk("snd_hda_intel: cs 8409 jack used post %d\n",codec->jacktbl.used);
++	myprintk("snd_hda_intel: cs 8409 jack used post %d\n",codec->jacktbl_used);
 +
 +#ifdef MYSOUNDDEBUGFULL
 +	cs_8409_dump_callback(codec);
@@ -3730,9 +3735,10 @@ diff -ruN a/sound/hda/codecs/cirrus/cs8409.h b/sound/hda/codecs/cirrus/cs8409.h
  	unsigned int suspended:1;
  	unsigned int paged:1;
  	unsigned int last_page;
-@@ -346,6 +372,129 @@
+@@ -346,7 +372,130 @@
  	unsigned int build_ctrl_done:1;
  	unsigned int speaker_muted:1;
+ 	unsigned int delay_jack_detect:1;
  
 +#ifdef APPLE_CODECS
 +
