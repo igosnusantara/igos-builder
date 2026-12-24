@@ -8,6 +8,8 @@ set -Eeuo pipefail
 ROOT=$(realpath "$(dirname "$0")/..")
 IMAGE=docker.io/rclone/rclone:1.71.2
 
-exec podman run --rm -i --network host --env 'RCLONE_*' \
+TTY=()
+[[ -t 1 ]] && TTY=(-t)
+exec podman run --rm -i "${TTY[@]}" --network host --env 'RCLONE_*' \
   -v "$ROOT":"$ROOT" -v /tmp:/tmp -v "$PWD":"$PWD" -w "$PWD" \
   "$IMAGE" "$@"
