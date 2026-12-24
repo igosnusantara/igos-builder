@@ -40,10 +40,14 @@ if [[ -n $PRUNE ]]; then
   cat "$idx/prune"
   "$ROOT/builder/rclone.sh" delete "$DIR" --files-from "$idx/prune" -v
 else
-sum=$(sha256sum "$ISO" | cut -d' ' -f1)
+LOCAL_ISO="$(dirname "$ISO")/$NAME"
+if [[ $(realpath "$ISO") != "$(realpath -m "$LOCAL_ISO")" ]]; then
+  cp -f --reflink=auto "$ISO" "$LOCAL_ISO"
+fi
+sum=$(sha256sum "$LOCAL_ISO" | cut -d' ' -f1)
 echo "$sum  $NAME" > "$idx/$NAME.sha256"
 echo "$sum  $LATEST" > "$idx/$LATEST.sha256"
-"$ROOT/builder/rclone.sh" copyto "$ISO" "$DIR/$NAME" --s3-upload-concurrency 8 --progress --stats-one-line --stats 1s
+"$ROOT/builder/rclone.sh" copyto "$LOCAL_ISO" "$DIR/$NAME" --s3-upload-concurrency 8 --progress --stats-one-line --stats 1s
 "$ROOT/builder/rclone.sh" copyto "$DIR/$NAME" "$DIR/$LATEST" -v
 "$ROOT/builder/rclone.sh" copy "$idx" "$DIR" --include '*.sha256' -v
 # ign-26-harian-latest.iso: legacy name before ign26-bayu-harian-*.
