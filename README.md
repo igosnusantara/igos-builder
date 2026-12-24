@@ -16,7 +16,7 @@ Untuk varian desktop, paket **BAYU Desktop** tidak dibangun dari source di repos
 
 Fondasi awal **igos-builder** berasal dari repositori **[igos-nusantara/bayu](https://github.com/igos-nusantara/bayu/)** yang dikembangkan oleh **`anak10thn`**.
 
-Pemisahan ini dilakukan secara bersih agar:
+Tujuan igos-builder adalah:
 1. Pengembangan fitur, UI, dan komponen **BAYU Desktop** oleh `anak10thn` tetap fokus dan tidak terganggu di repositori aslinya (`https://github.com/igos-nusantara/bayu/`).
 2. Pekerjaan meracik, menguji, dan menerbitkan berbagai varian ISO **IGOS Nusantara 26** (seperti Base/Core, Server Installer, dan varian lainnya) dapat berjalan mandiri di **`https://github.com/igosnusantara/igos-builder/`** dengan mengambil paket BAYU Desktop yang sudah terbit di `https://repo.igos-nusantara.or.id/26/bayu/`.
 
