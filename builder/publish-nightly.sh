@@ -43,7 +43,7 @@ else
 sum=$(sha256sum "$ISO" | cut -d' ' -f1)
 echo "$sum  $NAME" > "$idx/$NAME.sha256"
 echo "$sum  $LATEST" > "$idx/$LATEST.sha256"
-"$ROOT/builder/rclone.sh" copyto "$ISO" "$DIR/$NAME" --s3-upload-concurrency 8 --stats-one-line -v
+"$ROOT/builder/rclone.sh" copyto "$ISO" "$DIR/$NAME" --s3-upload-concurrency 8 --progress --stats 1s
 "$ROOT/builder/rclone.sh" copyto "$DIR/$NAME" "$DIR/$LATEST" -v
 "$ROOT/builder/rclone.sh" copy "$idx" "$DIR" --include '*.sha256' -v
 # ign-26-harian-latest.iso: legacy name before ign26-bayu-harian-*.
