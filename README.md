@@ -28,7 +28,7 @@ Pemisahan ini dilakukan secara bersih agar:
 |---|---|---|---|
 | `base` | `multi-user.target` | **IGN26 Base/Core** — Live ISO/image minimal tanpa GUI | Tidak disertakan |
 | `server` | `multi-user.target` | **IGN26 Server Installer** — Lingkungan minimal dengan `anaconda-tui` + contoh Kickstart (`builder/profiles/server/kickstart/ign26-server.ks`) | Opsional (dikomentari di Kickstart) |
-| `igos` *(default)* | `graphical.target` | **IGOS Nusantara 26 Desktop** (BAYU + Nabau + lapis) | `https://repo.igos-nusantara.or.id/26/bayu/` |
+| `bayu` *(default)* | `graphical.target` | **IGOS Nusantara 26 Desktop** (BAYU + Nabau + lapis) | `https://repo.igos-nusantara.or.id/26/bayu/` |
 
 ---
 
@@ -63,8 +63,7 @@ make packages
 # 2. Bangun ISO sesuai varian yang diinginkan:
 make iso PROFILE=base        # -> out/ign26-base-live.iso
 make iso PROFILE=server      # -> out/ign26-server-live.iso
-make iso PROFILE=igos        # -> out/igos-bayu-live.iso (BAYU dari repo.igos-nusantara.or.id)
-make iso PROFILE=almalinux   # -> out/alma-bayu-live.iso
+make iso PROFILE=bayu        # -> out/ign26-bayu-live.iso (BAYU dari repo.igos-nusantara.or.id)
 
 # Atau sekaligus dalam satu perintah:
 make all PROFILE=base
