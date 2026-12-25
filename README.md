@@ -101,10 +101,10 @@ make iso PROFILE=dvd         # -> out/ign26-dvd.iso
 make iso PROFILE=minimal     # -> out/ign26-minimal.iso
 make iso PROFILE=server      # -> out/ign26-server.iso
 
-# Atau sekaligus (packages + iso) dalam satu perintah:
+# 3. Build sekaligus (packages + iso) dalam satu perintah:
 make all PROFILE=bayu-mini
 
-# Opsi target & variabel lainnya:
+# 4. Opsi target & variabel lainnya:
 make image PROFILE=bayu-mini                   # bangun disk image .qcow2
 make iso-vm PROFILE=bayu-mini                  # uji boot ISO dengan UEFI di QEMU
 make vm PROFILE=bayu-mini                      # jalankan disk image .qcow2 di QEMU
@@ -114,6 +114,19 @@ make sign                                      # tanda tangani out/repo (BAYU_RE
 make serve                                     # sajikan out/repo lewat HTTP lokal
 make builder BUILDER_IMAGE=igos-builder        # bangun image container Podman kustom
 make clean                                     # hapus direktori out/
+
+# 5. Pakai parameter kompresi dan mode minimal
+cd /home/github/igosnusantara/igos-builder
+
+# Default (zstd — build lebih cepat)
+make iso PROFILE=bayu-besar
+
+# Atau ukuran ISO lebih kecil (xz -Xbcj x86)
+SQUASHFS_COMP=xz make iso PROFILE=bayu-besar
+
+# Atau paling ringkas (nodocs + en:id + weak_deps=False + xz -Xbcj x86)
+MINIMAL_MODE=yes SQUASHFS_COMP=xz make iso PROFILE=bayu-besar
+
 ```
 
 ---
