@@ -7,6 +7,41 @@
 # Output: out/<IMAGE_NAME>-live.iso. See lib.sh for CONFIG and REPOS.
 set -Eeuo pipefail
 source "$(dirname "$0")/lib.sh"
+
+if [[ $# -eq 0 || ${1:-} == "--info" ]]; then
+  cat <<'EOF'
+build-iso.sh - Membangun live ISO IGOS Nusantara 26 (BIOS + UEFI)
+               untuk profil di builder/profiles/.
+
+Sintak:
+  ./builder/build-iso.sh --info
+  ./builder/build-iso.sh --build
+  ./builder/build-iso.sh PROFILE=<minimal|boot|dvd|server|bayu-mini|bayu-besar>
+  PROFILE=<minimal|boot|dvd|server|bayu-mini|bayu-besar> ./builder/build-iso.sh --build
+  make iso PROFILE=<minimal|boot|dvd|server|bayu-mini|bayu-besar>
+
+Profil tersedia (default: bayu-mini):
+  minimal     IGN26 Minimal (headless)                 -> out/ign26-minimal.iso
+  boot        IGN26 Boot / netinstall (TUI)            -> out/ign26-boot.iso
+  dvd         IGN26 DVD installer (TUI)                -> out/ign26-dvd.iso
+  server      IGN26 Server installer (TUI)             -> out/ign26-server.iso
+  bayu-mini   IGN26 Desktop BAYU (mini)                -> out/ign26-bayu-mini-live.iso
+  bayu-besar  IGN26 Desktop BAYU (+firefox, libreoffice) -> out/ign26-bayu-besar-live.iso
+
+Variabel lingkungan opsional:
+  PROFILE        Nama profil di builder/profiles/ (default: bayu-mini)
+  CONFIG         Override file profile.conf
+  REPOS          Override direktori repos.d
+  BUILDER_IMAGE  Nama image container podman (default: igos-builder)
+EOF
+  exit 0
+fi
+
+if [[ ${1:-} == PROFILE=* ]]; then
+  export PROFILE="${1#PROFILE=}"
+  shift
+fi
+[[ ${1:-} == --build ]] && shift
 [[ ${1:-} == --inside ]] || run_in_builder
 
 # --- inside the container ---------------------------------------------------
@@ -19,7 +54,11 @@ dnf -y -q install grub2-tools grub2-tools-extra grub2-efi-x64-modules grub2-pc-m
 WORK=/var/tmp/live
 ROOTFS=$WORK/rootfs
 TREE=$WORK/iso
-ISO=/out/$IMAGE_NAME-live.iso
+if [[ $IMAGE_NAME == ign26-bayu-mini || $IMAGE_NAME == ign26-bayu-besar ]]; then
+  ISO=/out/$IMAGE_NAME-live.iso
+else
+  ISO=/out/$IMAGE_NAME.iso
+fi
 trap 'release_root "$ROOTFS"' EXIT
 rm -rf "$WORK" && mkdir -p "$TREE"/{LiveOS,boot/grub}
 

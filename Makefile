@@ -2,7 +2,7 @@
 # (the same ones, in the same order, as .github/workflows/release.yml).
 # docs/building.md explains them. `make` alone lists the targets.
 
-PROFILE       ?= igos
+PROFILE       ?= bayu-mini
 BUILDER_IMAGE ?= igos-builder
 NAME          := $(shell sed -n 's/^IMAGE_NAME=//p' builder/profiles/$(PROFILE)/profile.conf)
 ISO           ?= out/$(NAME)-live.iso
@@ -62,7 +62,7 @@ sign:
 	builder/sign-rpms.sh
 
 iso:
-	builder/build-iso.sh
+	builder/build-iso.sh --build
 
 image:
 	builder/build-image.sh

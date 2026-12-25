@@ -8,26 +8,34 @@
 #   publish-nightly.sh [ISO]
 #   publish-nightly.sh --prune NAME   deletes timestamped ISOs up to NAME
 #                                     (<PREFIX>-<timestamp>.iso) and their .sha256
-#   PROFILE=base|server|igos|almalinux   selects default ISO and PREFIX
+#   PROFILE=minimal|boot|dvd|server|bayu-mini|bayu-besar   selects default ISO and PREFIX
 #   PREFIX=ign26-bayu-harian             override uploaded filename prefix
 #   KEEP_DAYS=14
 set -Eeuo pipefail
 ROOT=$(realpath "$(dirname "$0")/..")
-PROFILE=${PROFILE:-igos}
+PROFILE=${PROFILE:-bayu-mini}
 PROF_FILE="$ROOT/builder/profiles/$PROFILE/profile.conf"
-IMAGE_NAME=igos-bayu
+IMAGE_NAME=ign26-bayu-mini
 [[ -f $PROF_FILE ]] && IMAGE_NAME=$(sed -n 's/^IMAGE_NAME=//p' "$PROF_FILE")
 case $PROFILE in
-  igos)      DEFAULT_PREFIX=ign26-bayu-harian ;;
-  base)      DEFAULT_PREFIX=ign26-base-harian ;;
-  server)    DEFAULT_PREFIX=ign26-server-harian ;;
-  almalinux) DEFAULT_PREFIX=alma10-bayu-harian ;;
-  *)         DEFAULT_PREFIX=ign26-${PROFILE}-harian ;;
+  bayu-mini|bayu|igos) DEFAULT_PREFIX=ign26-bayu-mini-live-harian ;;
+  bayu-besar)          DEFAULT_PREFIX=ign26-bayu-besar-live-harian ;;
+  minimal|base)        DEFAULT_PREFIX=ign26-minimal-harian ;;
+  boot)                DEFAULT_PREFIX=ign26-boot-harian ;;
+  dvd)                 DEFAULT_PREFIX=ign26-dvd-harian ;;
+  server)              DEFAULT_PREFIX=ign26-server-harian ;;
+  almalinux)           DEFAULT_PREFIX=alma10-bayu-harian ;;
+  *)                   DEFAULT_PREFIX=ign26-${PROFILE}-harian ;;
 esac
 PREFIX=${PREFIX:-$DEFAULT_PREFIX}
 PRUNE=
 [[ ${1:-} == --prune ]] && PRUNE=${2:?--prune takes the last ISO to delete} && shift 2
-ISO=${1:-$ROOT/out/$IMAGE_NAME-live.iso}
+if [[ $IMAGE_NAME == ign26-bayu-mini || $IMAGE_NAME == ign26-bayu-besar ]]; then
+  DEFAULT_ISO=$ROOT/out/$IMAGE_NAME-live.iso
+else
+  DEFAULT_ISO=$ROOT/out/$IMAGE_NAME.iso
+fi
+ISO=${1:-$DEFAULT_ISO}
 DIR=r2:repo/iso/nightly
 NAME=$PREFIX-$(TZ=Asia/Jakarta date +%Y%m%d-%H%M).iso
 LATEST=$PREFIX-latest.iso

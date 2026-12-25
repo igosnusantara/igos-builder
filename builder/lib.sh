@@ -2,19 +2,21 @@
 
 # Outside the container: pick the profile and re-run the calling script with
 # --inside in a privileged AlmaLinux container (loop devices and chroots).
-#   PROFILE=base|server|igos|almalinux   profile under builder/profiles/ (default igos)
+#   PROFILE=minimal|boot|dvd|server|bayu-mini|bayu-besar   profile under builder/profiles/ (default bayu-mini)
 #   CONFIG=file REPOS=dir                override the profile's profile.conf / repos.d
 # A rootfs/ directory next to profile.conf is copied over the system.
 run_in_builder() {
-  local here root profile config repos overlay podman image
+  local here root profile config repos overlay rootfs_overlay podman image
   here=$(realpath "$(dirname "$0")")
   root=$(realpath "$here/..")
-  profile=$here/profiles/${PROFILE:-igos}
-  [[ -d $profile ]] || { echo "Unknown profile: ${PROFILE:-igos} ($profile)" >&2; exit 1; }
+  profile=$here/profiles/${PROFILE:-bayu-mini}
+  [[ -d $profile ]] || { echo "Unknown profile: ${PROFILE:-bayu-mini} ($profile)" >&2; exit 1; }
   config=$(realpath "${CONFIG:-$profile/profile.conf}")
   repos=$(realpath "${REPOS:-$profile/repos.d}")
   overlay=$(dirname "$config")/rootfs
   if [[ -d $overlay ]]; then overlay=$(realpath "$overlay"); else overlay=$(mktemp -d); fi
+  rootfs_overlay=$root/rootfs
+  if [[ -d $rootfs_overlay ]]; then rootfs_overlay=$(realpath "$rootfs_overlay"); else rootfs_overlay=$(mktemp -d); fi
   mkdir -p "$root/out/repo"
   image=${BUILDER_IMAGE:-igos-builder}
   podman=podman; [[ $EUID == 0 ]] || podman="sudo podman"
@@ -22,7 +24,8 @@ run_in_builder() {
     $podman build -t "$image" -f "$root/packaging/Containerfile" "$root/packaging"
   exec $podman run --rm --privileged --network host -v /dev:/dev \
     -v "$here":/builder:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
-    -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$root/out/repo":/repo:ro -v "$root/out":/out \
+    -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro \
+    -v "$root/out/repo":/repo:ro -v "$root/out":/out \
     "$image" bash "/builder/$(basename "$0")" --inside
 }
 

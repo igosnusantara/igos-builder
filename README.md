@@ -22,13 +22,45 @@ Tujuan igos-builder adalah:
 
 ---
 
-## Varian & Profil (`builder/profiles/`)
+## Status Profil & Daftar Paket
 
-| Profil (`PROFILE=...`) | Target | Deskripsi | Sumber Paket BAYU |
-|---|---|---|---|
-| `base` | `multi-user.target` | **IGN26 Base/Core** — Live ISO/image minimal tanpa GUI | Tidak disertakan |
-| `server` | `multi-user.target` | **IGN26 Server Installer** — Lingkungan minimal dengan `anaconda-tui` + contoh Kickstart (`builder/profiles/server/kickstart/ign26-server.ks`) | Opsional (dikomentari di Kickstart) |
-| `bayu` *(default)* | `graphical.target` | **IGOS Nusantara 26 Desktop** (BAYU + Nabau + lapis) | `https://repo.igos-nusantara.or.id/26/bayu/` |
+| Profil | Atribut | Nilai |
+|---|---|---|
+| **minimal** | Folder & Config | `builder/profiles/minimal/profile.conf` |
+| | IMAGE_NAME | `ign26-minimal` |
+| | Output build-iso.sh | `out/ign26-minimal.iso` |
+| | Output publish-nightly.sh | `ign26-minimal-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Headless minimal (`@core`, `kernel`, `ign-release`, `ign-config`, `openssh-server`, dll.; `ISO_PACKAGES=""`) |
+| ────────── | ────────────────────────── | ────────────────────────────────────────────────── |
+| **boot** | Folder & Config | `builder/profiles/boot/profile.conf` |
+| | IMAGE_NAME | `ign26-boot` |
+| | Output build-iso.sh | `out/ign26-boot.iso` |
+| | Output publish-nightly.sh | `ign26-boot-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Boot / netinstall TUI (`@core`, `kernel`, `NetworkManager`, `openssh-server`, `ISO_PACKAGES="anaconda-tui"`) |
+| ────────── | ────────────────────────── | ────────────────────────────────────────────────── |
+| **dvd** | Folder & Config | `builder/profiles/dvd/profile.conf` |
+| | IMAGE_NAME | `ign26-dvd` |
+| | Output build-iso.sh | `out/ign26-dvd.iso` |
+| | Output publish-nightly.sh | `ign26-dvd-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Installer penuh TUI (`@core`, `kernel`, `firewalld`, `dnf-plugins-core`, tools jaringan/CLI, `ISO_PACKAGES="anaconda-tui"`) |
+| ────────── | ────────────────────────── | ────────────────────────────────────────────────── |
+| **server** | Folder & Config | `builder/profiles/server/profile.conf` |
+| | IMAGE_NAME | `ign26-server` |
+| | Output build-iso.sh | `out/ign26-server.iso` |
+| | Output publish-nightly.sh | `ign26-server-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Server installer TUI (`@core`, `kernel`, `firewalld`, `dnf-plugins-core`, tools server, `ISO_PACKAGES="anaconda-tui"`) |
+| ────────── | ────────────────────────── | ────────────────────────────────────────────────── |
+| **bayu-mini** *(default)* | Folder & Config | `builder/profiles/bayu-mini/profile.conf` |
+| | IMAGE_NAME | `ign26-bayu-mini` |
+| | Output build-iso.sh | `out/ign26-bayu-mini-live.iso` |
+| | Output publish-nightly.sh | `ign26-bayu-mini-live-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Desktop BAYU mini + `lapis` + driver Wi-Fi + `ISO_PACKAGES="nabau ntfsprogs"` |
+| ────────── | ────────────────────────── | ────────────────────────────────────────────────── |
+| **bayu-besar** | Folder & Config | `builder/profiles/bayu-besar/profile.conf` |
+| | IMAGE_NAME | `ign26-bayu-besar` |
+| | Output build-iso.sh | `out/ign26-bayu-besar-live.iso` |
+| | Output publish-nightly.sh | `ign26-bayu-besar-live-harian-YYYYMMDD-HHMM.iso` |
+| | Paket Utama / Keterangan | Desktop BAYU + `lapis` + `firefox` & `libreoffice` + `ISO_PACKAGES="nabau"` |
 
 ---
 
