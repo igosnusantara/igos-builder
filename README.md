@@ -93,12 +93,13 @@ Tujuan igos-builder adalah:
 make packages
 
 # 2. Bangun ISO sesuai varian yang diinginkan:
-make iso PROFILE=minimal     # -> out/ign26-minimal.iso
-make iso PROFILE=boot        # -> out/ign26-boot.iso
-make iso PROFILE=dvd         # -> out/ign26-dvd.iso
-make iso PROFILE=server      # -> out/ign26-server.iso
 make iso PROFILE=bayu-mini   # -> out/ign26-bayu-mini-live.iso (default)
 make iso PROFILE=bayu-besar  # -> out/ign26-bayu-besar-live.iso
+
+make iso PROFILE=boot        # -> out/ign26-boot.iso
+make iso PROFILE=dvd         # -> out/ign26-dvd.iso
+make iso PROFILE=minimal     # -> out/ign26-minimal.iso
+make iso PROFILE=server      # -> out/ign26-server.iso
 
 # Atau sekaligus (packages + iso) dalam satu perintah:
 make all PROFILE=bayu-mini
