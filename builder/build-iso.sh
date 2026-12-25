@@ -8,7 +8,7 @@
 set -Eeuo pipefail
 source "$(dirname "$0")/lib.sh"
 
-if [[ $# -eq 0 || ${1:-} == "--info" ]]; then
+if [[ $# -eq 0 || ${1:-} == "--info" || ${1:-} == "--help" || ${1:-} == "-h" ]]; then
   cat <<'EOF'
 build-iso.sh - Membangun live ISO IGOS Nusantara 26 (BIOS + UEFI)
                untuk profil di builder/profiles/.
@@ -21,18 +21,19 @@ Sintak:
   make iso PROFILE=<minimal|boot|dvd|server|bayu-mini|bayu-besar>
 
 Profil tersedia (default: bayu-mini):
-  minimal     IGN26 Minimal (headless)                 -> out/ign26-minimal.iso
-  boot        IGN26 Boot / netinstall (TUI)            -> out/ign26-boot.iso
-  dvd         IGN26 DVD installer (TUI)                -> out/ign26-dvd.iso
-  server      IGN26 Server installer (TUI)             -> out/ign26-server.iso
-  bayu-mini   IGN26 Desktop BAYU (mini)                -> out/ign26-bayu-mini-live.iso
-  bayu-besar  IGN26 Desktop BAYU (+firefox, libreoffice) -> out/ign26-bayu-besar-live.iso
+  minimal     IGN26 Minimal (headless)                 -> out/ign26-minimal-YYYYMMDD-HHMM.iso
+  boot        IGN26 Boot / netinstall (TUI)            -> out/ign26-boot-YYYYMMDD-HHMM.iso
+  dvd         IGN26 DVD installer (TUI)                -> out/ign26-dvd-YYYYMMDD-HHMM.iso
+  server      IGN26 Server installer (TUI)             -> out/ign26-server-YYYYMMDD-HHMM.iso
+  bayu-mini   IGN26 Desktop BAYU (mini)                -> out/ign26-bayu-mini-live-YYYYMMDD-HHMM.iso
+  bayu-besar  IGN26 Desktop BAYU (+firefox, libreoffice) -> out/ign26-bayu-besar-live-YYYYMMDD-HHMM.iso
 
 Variabel lingkungan opsional:
   PROFILE        Nama profil di builder/profiles/ (default: bayu-mini)
   CONFIG         Override file profile.conf
   REPOS          Override direktori repos.d
   BUILDER_IMAGE  Nama image container podman (default: igos-builder)
+  SQUASHFS_COMP  Kompresi SquashFS: zstd atau xz (default: xz untuk MINIMAL_MODE=yes, zstd untuk lainnya)
 EOF
   exit 0
 fi
@@ -54,10 +55,11 @@ dnf -y -q install grub2-tools grub2-tools-extra grub2-efi-x64-modules grub2-pc-m
 WORK=/var/tmp/live
 ROOTFS=$WORK/rootfs
 TREE=$WORK/iso
+TIMESTAMP=$(TZ=Asia/Jakarta date +%Y%m%d-%H%M)
 if [[ $IMAGE_NAME == ign26-bayu-mini || $IMAGE_NAME == ign26-bayu-besar ]]; then
-  ISO=/out/$IMAGE_NAME-live.iso
+  ISO=/out/$IMAGE_NAME-live-$TIMESTAMP.iso
 else
-  ISO=/out/$IMAGE_NAME.iso
+  ISO=/out/$IMAGE_NAME-$TIMESTAMP.iso
 fi
 trap 'release_root "$ROOTFS"' EXIT
 rm -rf "$WORK" && mkdir -p "$TREE"/{LiveOS,boot/grub}
@@ -71,12 +73,33 @@ mkdir -p "$ROOTFS/etc/kernel" && echo "$CMDLINE" > "$ROOTFS/etc/kernel/cmdline"
 # for server, empty for minimal base/core).
 install_root "$ROOTFS" dracut-live ${ISO_PACKAGES:-}
 configure_root "$ROOTFS"
+if [[ -d /rootfs-overlay ]]; then
+  cp -a /rootfs-overlay/. "$ROOTFS/"
+fi
 if chroot "$ROOTFS" rpm -q nabau >/dev/null 2>&1; then
   mkdir -p "$ROOTFS/etc/nabau"
   cat > "$ROOTFS/etc/nabau/nabau.conf" <<EOF
 PRODUCT_NAME="$DISTRO_NAME"
 SHORT_NAME="${SHORT_NAME:-$DISTRO_NAME}"
 LIVE_USER="$USER_NAME"
+EOF
+fi
+
+# Optionally auto-login on tty1 and launch text-mode Anaconda on boot (live ISO only).
+if [[ ${AUTO_INSTALL_TUI:-no} == yes ]] && chroot "$ROOTFS" rpm -q anaconda-tui >/dev/null 2>&1; then
+  mkdir -p "$ROOTFS/etc/systemd/system/getty@tty1.service.d"
+  cat > "$ROOTFS/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<EOF
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $USER_NAME --noclear %I \$TERM
+EOF
+  cat > "$ROOTFS/etc/profile.d/99-ign26-autoinstall.sh" <<'EOF'
+if [[ $(tty 2>/dev/null) == /dev/tty1 && -z ${IGN26_AUTOINSTALL_DONE:-} ]]; then
+  export IGN26_AUTOINSTALL_DONE=1
+  if command -v anaconda >/dev/null 2>&1; then
+    sudo anaconda --text
+  fi
+fi
 EOF
 fi
 
@@ -90,7 +113,15 @@ mv "$ROOTFS/boot/initramfs-live.img" "$TREE/boot/initrd.img"
 release_root "$ROOTFS"
 rm -rf "$ROOTFS"/tmp/* "$ROOTFS"/var/tmp/* "$ROOTFS"/var/cache/dnf/*
 
-mksquashfs "$ROOTFS" "$TREE/LiveOS/squashfs.img" -comp zstd -noappend -quiet
+comp=${SQUASHFS_COMP:-}
+if [[ -z $comp ]]; then
+  if [[ ${MINIMAL_MODE:-no} == yes ]]; then comp=xz; else comp=zstd; fi
+fi
+if [[ $comp == xz ]]; then
+  mksquashfs "$ROOTFS" "$TREE/LiveOS/squashfs.img" -comp xz -Xbcj x86 -noappend -quiet
+else
+  mksquashfs "$ROOTFS" "$TREE/LiveOS/squashfs.img" -comp zstd -noappend -quiet
+fi
 cat > "$TREE/boot/grub/grub.cfg" <<EOF
 set default=0
 set timeout=5

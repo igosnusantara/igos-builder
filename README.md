@@ -89,19 +89,30 @@ Tujuan igos-builder adalah:
 `Makefile` menjalankan skrip yang sama dan dalam urutan yang sama dengan `.github/workflows/release.yml` (lihat [docs/building.md](docs/building.md) untuk detail lengkap):
 
 ```shell
-# 1. Siapkan container builder, kernel 7.4 (.ign26), wl, usb_modeswitch, dan uji kernel
+# 1. Siapkan container builder, kernel 7.4 (.ign26), wl, usb_modeswitch, uji kernel, dan lapis
 make packages
 
 # 2. Bangun ISO sesuai varian yang diinginkan:
-make iso PROFILE=base        # -> out/ign26-base-live.iso
-make iso PROFILE=server      # -> out/ign26-server-live.iso
-make iso PROFILE=bayu        # -> out/ign26-bayu-live.iso (BAYU dari repo.igos-nusantara.or.id)
+make iso PROFILE=minimal     # -> out/ign26-minimal.iso
+make iso PROFILE=boot        # -> out/ign26-boot.iso
+make iso PROFILE=dvd         # -> out/ign26-dvd.iso
+make iso PROFILE=server      # -> out/ign26-server.iso
+make iso PROFILE=bayu-mini   # -> out/ign26-bayu-mini-live.iso (default)
+make iso PROFILE=bayu-besar  # -> out/ign26-bayu-besar-live.iso
 
-# Atau sekaligus dalam satu perintah:
-make all PROFILE=base
+# Atau sekaligus (packages + iso) dalam satu perintah:
+make all PROFILE=bayu-mini
 
-# Uji boot ISO dengan UEFI di QEMU:
-make iso-vm PROFILE=base
+# Opsi target & variabel lainnya:
+make image PROFILE=bayu-mini                   # bangun disk image .qcow2
+make iso-vm PROFILE=bayu-mini                  # uji boot ISO dengan UEFI di QEMU
+make vm PROFILE=bayu-mini                      # jalankan disk image .qcow2 di QEMU
+make iso PROFILE=boot ISO=out/custom-boot.iso  # tentukan path output ISO kustom
+make e2e PROFILE=bayu-mini SCENARIOS="..."     # jalankan pengujian installer end-to-end
+make sign                                      # tanda tangani out/repo (BAYU_REPO_GPG_KEY)
+make serve                                     # sajikan out/repo lewat HTTP lokal
+make builder BUILDER_IMAGE=igos-builder        # bangun image container Podman kustom
+make clean                                     # hapus direktori out/
 ```
 
 ---

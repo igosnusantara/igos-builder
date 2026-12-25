@@ -12,7 +12,7 @@ run_in_builder() {
   profile=$here/profiles/${PROFILE:-bayu-mini}
   [[ -d $profile ]] || { echo "Unknown profile: ${PROFILE:-bayu-mini} ($profile)" >&2; exit 1; }
   config=$(realpath "${CONFIG:-$profile/profile.conf}")
-  repos=$(realpath "${REPOS:-$profile/repos.d}")
+  repos=$(realpath "${REPOS:-$here/repos.d}")
   overlay=$(dirname "$config")/rootfs
   if [[ -d $overlay ]]; then overlay=$(realpath "$overlay"); else overlay=$(mktemp -d); fi
   rootfs_overlay=$root/rootfs
@@ -23,6 +23,8 @@ run_in_builder() {
   $podman image exists "$image" ||
     $podman build -t "$image" -f "$root/packaging/Containerfile" "$root/packaging"
   exec $podman run --rm --privileged --network host -v /dev:/dev \
+    ${SQUASHFS_COMP:+-e SQUASHFS_COMP="$SQUASHFS_COMP"} \
+    ${MINIMAL_MODE:+-e MINIMAL_MODE="$MINIMAL_MODE"} \
     -v "$here":/builder:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
     -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro \
     -v "$root/out/repo":/repo:ro -v "$root/out":/out \
@@ -53,9 +55,25 @@ install_root() {
   if [[ -n ${BAYU_REPO_URL:-} && -f /repos.d/bayu.repo ]]; then
     extra_repos+=(--setopt="bayu.baseurl=$BAYU_REPO_URL")
   fi
+  # --- Minimal ISO optimization (enabled by MINIMAL_MODE=yes in profile.conf) ---
+  local dnf_opts=(--setopt=install_weak_deps=False)
+  if [[ ${MINIMAL_MODE:-no} == yes ]]; then
+    dnf_opts+=(--setopt=tsflags=nodocs --setopt=override_install_langs=en:id)
+  fi
+  local pkg
+  for pkg in ${EXCLUDE_PACKAGES:-}; do
+    dnf_opts+=(--exclude="$pkg")
+  done
   # shellcheck disable=SC2086
   dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
-    --setopt=install_weak_deps=False install $PACKAGES "$@"
+    "${dnf_opts[@]}" install $PACKAGES "$@"
+  if [[ ${MINIMAL_MODE:-no} == yes && -f $dir/etc/dnf/dnf.conf ]]; then
+    {
+      echo "tsflags=nodocs"
+      echo "install_weak_deps=False"
+      echo "override_install_langs=en:id"
+    } >> "$dir/etc/dnf/dnf.conf"
+  fi
   # The installed system updates from the repositories configured in /repos.d.
   rm -f "$dir"/etc/yum.repos.d/*.repo && cp /repos.d/*.repo "$dir/etc/yum.repos.d/"
   if [[ -n ${BAYU_REPO_URL:-} && -f $dir/etc/yum.repos.d/bayu.repo ]]; then
@@ -88,10 +106,22 @@ configure_root() {
 
   if [[ ${CREATE_USER:-yes} == yes ]]; then
     chr useradd -m -G wheel "$USER_NAME"
-    echo "$USER_NAME:$USER_PASSWORD" | chr chpasswd
+    if [[ -n ${USER_PASSWORD:-} ]]; then
+      echo "$USER_NAME:$USER_PASSWORD" | chr chpasswd
+    else
+      chr passwd -d "$USER_NAME"
+    fi
     if [[ ${SUDO_NOPASSWD:-no} == yes ]]; then
       echo "$USER_NAME ALL=(ALL) NOPASSWD: ALL" > "$dir/etc/sudoers.d/90-$USER_NAME"
       chmod 440 "$dir/etc/sudoers.d/90-$USER_NAME"
+      # Allow wheel members (e.g. igos) to use `su` without a password.
+      if [[ -f $dir/etc/pam.d/su ]]; then
+        if grep -qE '^#auth\s+sufficient\s+pam_wheel\.so\s+trust\s+use_uid' "$dir/etc/pam.d/su"; then
+          sed -i -E 's/^#(auth\s+sufficient\s+pam_wheel\.so\s+trust\s+use_uid)/\1/' "$dir/etc/pam.d/su"
+        elif ! grep -qE '^auth\s+sufficient\s+pam_wheel\.so\s+trust\s+use_uid' "$dir/etc/pam.d/su"; then
+          sed -i '/^auth\s\+sufficient\s\+pam_rootok\.so/a auth\t\tsufficient\tpam_wheel.so trust use_uid' "$dir/etc/pam.d/su"
+        fi
+      fi
     fi
     if [[ ${AUTOLOGIN:-no} == yes && $(chr rpm -q bayu-dm >/dev/null 2>&1; echo $?) -eq 0 ]]; then
       printf '[Autologin]\nUser=%s\n' "$USER_NAME" > "$dir/etc/bayu-dm.conf"
