@@ -25,7 +25,7 @@ run_in_builder() {
   exec $podman run --rm --privileged --network host -v /dev:/dev \
     ${SQUASHFS_COMP:+-e SQUASHFS_COMP="$SQUASHFS_COMP"} \
     ${MINIMAL_MODE:+-e MINIMAL_MODE="$MINIMAL_MODE"} \
-    -v "$here":/builder:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
+    -v "$here":/builder:ro -v "$here/profiles":/profiles:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
     -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro \
     -v "$root/out/repo":/repo:ro -v "$root/out":/out \
     "$image" bash "/builder/$(basename "$0")" --inside
@@ -124,7 +124,7 @@ configure_root() {
       fi
     fi
     if [[ ${AUTOLOGIN:-no} == yes && $(chr rpm -q bayu-dm >/dev/null 2>&1; echo $?) -eq 0 ]]; then
-      printf '[Autologin]\nUser=%s\n' "$USER_NAME" > "$dir/etc/bayu-dm.conf"
+      printf '[Autologin]\nUser=%s\nSession=bayu\n' "$USER_NAME" > "$dir/etc/bayu-dm.conf"
     fi
   fi
   if [[ -n ${ROOT_PASSWORD:-} ]]; then echo "root:$ROOT_PASSWORD" | chr chpasswd; else chr passwd -l root; fi
