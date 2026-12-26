@@ -10,7 +10,6 @@
 out/
 build/
 work/
-rootfs/
 installroot/
 repodata/
 *.iso
@@ -27,4 +26,3 @@ repodata/
 *.log
 *.tmp
 *.bak
-.aider*

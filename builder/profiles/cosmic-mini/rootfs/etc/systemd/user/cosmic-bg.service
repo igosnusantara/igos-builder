@@ -1,0 +1,13 @@
+[Unit]
+Description=COSMIC Background Wallpaper Daemon
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sh -c 'sleep 2 && exec /usr/bin/cosmic-bg'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

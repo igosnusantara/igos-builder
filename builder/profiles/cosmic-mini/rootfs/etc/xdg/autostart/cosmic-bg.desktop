@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=COSMIC Background
+Comment=Start cosmic-bg daemon for wallpaper management
+Exec=sh -c 'sleep 2 && pgrep -x cosmic-bg >/dev/null || exec cosmic-bg'
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
