@@ -17,7 +17,8 @@ run_in_builder() {
   if [[ -d $overlay ]]; then overlay=$(realpath "$overlay"); else overlay=$(mktemp -d); fi
   rootfs_overlay=$root/rootfs
   if [[ -d $rootfs_overlay ]]; then rootfs_overlay=$(realpath "$rootfs_overlay"); else rootfs_overlay=$(mktemp -d); fi
-  mkdir -p "$root/out/repo"
+  local dnf_cache=${DNF_CACHE:-$root/.cache/dnf}
+  mkdir -p "$root/out/repo" "$dnf_cache"
   image=${BUILDER_IMAGE:-igos-builder}
   podman=podman; [[ $EUID == 0 ]] || podman="sudo podman"
   $podman image exists "$image" ||
@@ -25,9 +26,10 @@ run_in_builder() {
   exec $podman run --rm --privileged --network host -v /dev:/dev \
     ${SQUASHFS_COMP:+-e SQUASHFS_COMP="$SQUASHFS_COMP"} \
     ${MINIMAL_MODE:+-e MINIMAL_MODE="$MINIMAL_MODE"} \
+    -e KEEP_CACHE="${KEEP_CACHE:-1}" -e DNF_OFFLINE="${DNF_OFFLINE:-0}" \
     -v "$here":/builder:ro -v "$here/profiles":/profiles:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
     -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro \
-    -v "$root/out/repo":/repo:ro -v "$root/out":/out \
+    -v "$root/out/repo":/repo:ro -v "$root/out":/out -v "$dnf_cache":/var/cache/dnf \
     "$image" bash "/builder/$(basename "$0")" --inside
 }
 
@@ -45,6 +47,11 @@ install_root() {
   # The container image keeps only C.utf8 translations (%_install_langs);
   # the system gets them all.
   rm -f /etc/rpm/macros.image-language-conf
+  # Make bundled repo GPG keys available to dnf inside the builder container.
+  if [[ -d /rootfs-overlay/etc/pki/rpm-gpg ]]; then
+    mkdir -p /etc/pki/rpm-gpg
+    cp -a /rootfs-overlay/etc/pki/rpm-gpg/. /etc/pki/rpm-gpg/
+  fi
   local extra_repos=()
   # Local out/repo (kernel 7.4 .ign26, kernel-headers, akmod-wl, usb_modeswitch,
   # lapis built by igos-builder) takes part at build time when repodata exists.
@@ -56,7 +63,10 @@ install_root() {
     extra_repos+=(--setopt="bayu.baseurl=$BAYU_REPO_URL")
   fi
   # --- Minimal ISO optimization (enabled by MINIMAL_MODE=yes in profile.conf) ---
-  local dnf_opts=(--setopt=install_weak_deps=False)
+  local dnf_opts=(--setopt=install_weak_deps=False --setopt=cachedir=/var/cache/dnf)
+  if [[ ${KEEP_CACHE:-1} == 1 ]]; then
+    dnf_opts+=(--setopt=keepcache=1)
+  fi
   if [[ ${MINIMAL_MODE:-no} == yes ]]; then
     dnf_opts+=(--setopt=tsflags=nodocs --setopt=override_install_langs=en:id)
   fi
@@ -64,9 +74,21 @@ install_root() {
   for pkg in ${EXCLUDE_PACKAGES:-}; do
     dnf_opts+=(--exclude="$pkg")
   done
-  # shellcheck disable=SC2086
-  dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
-    "${dnf_opts[@]}" install $PACKAGES "$@"
+  if [[ ${DNF_OFFLINE:-0} == 1 ]]; then
+    # Try cache-only first; fall back to online repos if any RPM/metadata is missing.
+    # shellcheck disable=SC2086
+    if ! dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
+      "${dnf_opts[@]}" --cacheonly install $PACKAGES "$@"; then
+      echo "Cache lokal belum lengkap; beralih ke repositori online..." >&2
+      # shellcheck disable=SC2086
+      dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
+        "${dnf_opts[@]}" install $PACKAGES "$@"
+    fi
+  else
+    # shellcheck disable=SC2086
+    dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
+      "${dnf_opts[@]}" install $PACKAGES "$@"
+  fi
   if [[ ${MINIMAL_MODE:-no} == yes && -f $dir/etc/dnf/dnf.conf ]]; then
     {
       echo "tsflags=nodocs"
