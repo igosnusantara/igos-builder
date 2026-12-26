@@ -3,4 +3,4 @@ name=IGOS Nusantara 26 - Bayu
 baseurl=https://repo.igos-nusantara.or.id/26/bayu/
 enabled=1
 gpgcheck=1
-gpgkey=https://repo.igos-nusantara.or.id/26/bayu/RPM-GPG-KEY-IGN-REPO
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-IGN-REPO
