@@ -1,9 +1,0 @@
-# External Bayu Desktop repository (developed and published separately at
-# https://github.com/igos-nusantara/bayu/). igos-builder consumes BAYU RPMs
-# directly from this repository instead of local source components.
-[igos-bayu]
-name=IGOS Nusantara 26 - Bayu
-baseurl=https://repo.igos-nusantara.or.id/26/bayu/
-enabled=1
-gpgcheck=1
-gpgkey=https://repo.igos-nusantara.or.id/26/bayu/RPM-GPG-KEY-IGN-REPO

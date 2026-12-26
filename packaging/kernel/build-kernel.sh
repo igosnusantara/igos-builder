@@ -22,6 +22,8 @@
 #   HEADERS_URL=...          where to fetch its source RPM
 #   KERNEL_CACHE=~/.cache/bayu-kernel
 set -Eeuo pipefail
+START_EPOCH=$(date +%s)
+START_TIME=$(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S WIB')
 ROOT=$(realpath "$(dirname "$0")/../..")
 KERNEL=${KERNEL:-7.4.0-59.fc46}
 BUILD=${BUILD:-3}
@@ -83,3 +85,9 @@ podman run --rm -v "$CACHE":/kernel:ro,Z "${BUILDER_IMAGE:-igos-builder}" bash -
 "$ROOT/packaging/kernel/driver-db.sh" "$CACHE" > "$ROOT/packaging/kernel/drivers.db"
 podman run --rm -v "$ROOT/out/repo":/repo:Z "${BUILDER_IMAGE:-igos-builder}" createrepo_c -q --update /repo
 ls -l "$CACHE" "$HEADERS_CACHE"
+END_EPOCH=$(date +%s)
+END_TIME=$(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S WIB')
+ELAPSED=$((END_EPOCH - START_EPOCH))
+printf 'Build started : %s\n' "$START_TIME"
+printf 'Build finished: %s\n' "$END_TIME"
+printf 'Elapsed time  : %02d:%02d:%02d (%d s)\n' $((ELAPSED/3600)) $(((ELAPSED%3600)/60)) $((ELAPSED%60)) "$ELAPSED"

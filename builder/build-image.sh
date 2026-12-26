@@ -58,6 +58,11 @@ chr grub2-mkconfig -o /boot/grub2/grub.cfg
 # kernel 7.4 .ign26 when out/repo carries it); make it the saved default.
 chr grubby --set-default "$(ls -v "$MNT"/boot/vmlinuz-* | grep -v rescue | tail -1 | sed "s|^$MNT||")"
 
+# Copy repo-level rootfs customizations into /mnt/image before conversion.
+if [[ -d /rootfs-overlay ]]; then
+  cp -a /rootfs-overlay/. "$MNT/"
+fi
+
 cleanup
 qemu-img convert -O qcow2 "$RAW" "/out/$IMAGE_NAME.qcow2" && rm -f "$RAW"
 echo "Built /out/$IMAGE_NAME.qcow2"

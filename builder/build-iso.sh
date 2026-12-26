@@ -49,7 +49,7 @@ fi
 START_EPOCH=$(date +%s)
 START_TIME=$(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S WIB')
 source /profile.conf
-dnf -y -q install grub2-tools grub2-tools-extra grub2-efi-x64-modules grub2-pc-modules \
+dnf -y -q --setopt=reposdir=/repos.d install grub2-tools grub2-tools-extra grub2-efi-x64-modules grub2-pc-modules \
   xorriso mtools squashfs-tools isomd5sum >/dev/null
 
 WORK=/var/tmp/live
@@ -66,7 +66,7 @@ rm -rf "$WORK" && mkdir -p "$TREE"/{LiveOS,boot/grub}
 
 # psi=1: Android's lmkd (lapis) needs /proc/pressure, which EL kernels keep
 # off. The live system is not SELinux-labelled, so SELinux stays off there.
-CMDLINE="root=live:CDLABEL=$ISO_LABEL rd.live.image rd.live.overlay.overlayfs=1 psi=1 selinux=0"
+CMDLINE="root=live:CDLABEL=$ISO_LABEL rd.live.image rd.live.overlay.overlayfs=1 psi=1 selinux=0 inst.selinux=0 loglevel=3 rd.udev.log_level=3"
 mkdir -p "$ROOTFS/etc/kernel" && echo "$CMDLINE" > "$ROOTFS/etc/kernel/cmdline"
 : > "$ROOTFS/etc/fstab"
 # Live media extras (e.g. nabau installer for graphical profiles, anaconda-tui
@@ -91,13 +91,14 @@ if [[ ${AUTO_INSTALL_TUI:-no} == yes ]] && chroot "$ROOTFS" rpm -q anaconda-tui 
   cat > "$ROOTFS/etc/systemd/system/getty@tty1.service.d/autologin.conf" <<EOF
 [Service]
 ExecStart=
-ExecStart=-/sbin/agetty --autologin $USER_NAME --noclear %I \$TERM
+ExecStart=-/sbin/agetty --autologin root --noclear %I \$TERM
 EOF
   cat > "$ROOTFS/etc/profile.d/99-ign26-autoinstall.sh" <<'EOF'
 if [[ $(tty 2>/dev/null) == /dev/tty1 && -z ${IGN26_AUTOINSTALL_DONE:-} ]]; then
   export IGN26_AUTOINSTALL_DONE=1
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/0}"
   if command -v anaconda >/dev/null 2>&1; then
-    sudo anaconda --text
+    anaconda --text
   fi
 fi
 EOF
@@ -105,6 +106,8 @@ fi
 
 # The installed kernel is the one with a vmlinuz (kmod packages create bare
 # module trees for the kernel they were built against).
+mkdir -p "$ROOTFS/etc/modprobe.d"
+echo "alias auto off" > "$ROOTFS/etc/modprobe.d/ignore-auto.conf"
 KVER=$(basename "$(dirname "$(ls -v "$ROOTFS"/lib/modules/*/vmlinuz | tail -1)")")
 chroot "$ROOTFS" dracut --force --no-hostonly --add dmsquash-live --omit plymouth \
   /boot/initramfs-live.img "$KVER"

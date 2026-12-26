@@ -19,7 +19,7 @@ done
 
 # In the builder image, with rpm-sign added for the run.
 podman run --rm -i -e BAYU_REPO_GPG_KEY "${mounts[@]}" "${BUILDER_IMAGE:-igos-builder}" bash -Eeuo pipefail -s <<'EOF'
-dnf -y -q install rpm-sign >/dev/null
+dnf -y -q install rpm-sign gnupg2 >/dev/null
 export GNUPGHOME=$(mktemp -d)
 gpg --batch --quiet --import <<<"$BAYU_REPO_GPG_KEY"
 key=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
