@@ -106,9 +106,12 @@ configure_root() {
 
   # Owned by root, without group or other write, and without touching the
   # directories the system already has. Copy before useradd -m so /etc/skel
-  # contents (e.g. COSMIC panel config) populate the live user's home.
+  # contents (e.g. COSMIC panel config, mc skin) populate the live user's home.
   tar -C /overlay -cf - --owner=0 --group=0 --numeric-owner --mode=go-w . |
     tar -C "$dir" -xf - --no-overwrite-dir --same-owner
+  if [[ -d /rootfs-overlay ]]; then
+    cp -a /rootfs-overlay/. "$dir/"
+  fi
 
   if [[ ${CREATE_USER:-yes} == yes ]]; then
     chr useradd -m -G wheel "$USER_NAME"
