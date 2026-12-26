@@ -104,6 +104,12 @@ configure_root() {
   ln -sf "../usr/share/zoneinfo/$TIMEZONE" "$dir/etc/localtime"
   [[ -f $dir/etc/selinux/config ]] && sed -i "s/^SELINUX=.*/SELINUX=$SELINUX/" "$dir/etc/selinux/config"
 
+  # Owned by root, without group or other write, and without touching the
+  # directories the system already has. Copy before useradd -m so /etc/skel
+  # contents (e.g. COSMIC panel config) populate the live user's home.
+  tar -C /overlay -cf - --owner=0 --group=0 --numeric-owner --mode=go-w . |
+    tar -C "$dir" -xf - --no-overwrite-dir --same-owner
+
   if [[ ${CREATE_USER:-yes} == yes ]]; then
     chr useradd -m -G wheel "$USER_NAME"
     if [[ -n ${USER_PASSWORD:-} ]]; then
@@ -157,10 +163,6 @@ configure_root() {
     done
   fi
 
-  # Owned by root, without group or other write, and without touching the
-  # directories the system already has.
-  tar -C /overlay -cf - --owner=0 --group=0 --numeric-owner --mode=go-w . |
-    tar -C "$dir" -xf - --no-overwrite-dir --same-owner
   # A profile's own icons, such as its logo, join the hicolor cache.
   [[ -x $dir/usr/bin/gtk-update-icon-cache ]] &&
     chroot "$dir" gtk-update-icon-cache -qf /usr/share/icons/hicolor
