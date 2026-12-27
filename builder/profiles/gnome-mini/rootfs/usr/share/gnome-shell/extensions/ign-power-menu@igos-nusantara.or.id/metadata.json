@@ -1,0 +1,15 @@
+{
+  "uuid": "ign-power-menu@igos-nusantara.or.id",
+  "name": "IGN Power Menu",
+  "description": "Menampilkan ikon Power / Shutdown terpisah di pojok kanan atas panel GNOME.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ],
+  "url": "https://igos-nusantara.or.id",
+  "version": 1
+}

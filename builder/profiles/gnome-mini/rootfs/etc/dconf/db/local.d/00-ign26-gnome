@@ -1,0 +1,93 @@
+# Aktifkan ekstensi inti secara default (pastikan UUID sesuai isi /usr/share/gnome-shell/extensions/*/metadata.json di EL10)
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ign-power-menu@igos-nusantara.or.id']
+# Diagnosa: jika Quick Settings tidak tampil akibat version mismatch ekstensi di EL10,
+# nonaktifkan baris enabled-extensions di atas lalu aktifkan baris di bawah ini:
+# enabled-extensions=[]
+disable-user-extensions=false
+favorite-apps=['org.mozilla.firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
+
+# Tombol jendela lengkap: Minimize, Maximize, Close
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+
+# Tema gelap default & format jam 24 jam lengkap dengan tanggal dan hari
+[org/gnome/desktop/interface]
+# Tema default (ubah komentar untuk beralih antara Dark Mode dan Light Mode)
+color-scheme='prefer-dark'
+# Opsi cadangan Light Mode (aktifkan baris berikut & beri # pada prefer-dark di atas):
+# color-scheme='default'
+# gtk-theme='Adwaita'
+# accent-color='blue'
+clock-format='24h'
+clock-show-date=true
+clock-show-weekday=true
+clock-show-seconds=false
+enable-hot-corners=false
+monospace-font-name='Noto Sans Mono 11'
+
+# Touchpad: ketuk untuk klik & natural scroll
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+natural-scroll=true
+
+# Dash to Dock: Floating di bawah, ukuran rapi, intellihide
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='LEFT'
+extend-height=false
+dock-fixed=true
+intellihide=true
+intellihide-mode='FOCUS_APPLICATION_WINDOWS'
+autohide=false
+dash-max-icon-size=44
+background-opacity=0.75
+# Untuk Light Mode, nilai 0.55 - 0.65 biasanya lebih bersih:
+# background-opacity=0.60
+transparency-mode='FIXED'
+show-trash=true
+show-mounts=true
+running-indicator-style='DOTS'
+
+# Blur My Shell: Efek kaca buram halus di panel atas & Overview
+[org/gnome/shell/extensions/blur-my-shell]
+brightness=0.75
+sigma=25
+
+[org/gnome/shell/extensions/blur-my-shell/panel]
+blur=true
+brightness=0.75
+override-background=true
+override-background-dynamically=false
+style-panel=2
+
+[org/gnome/shell/extensions/blur-my-shell/overview]
+blur=true
+
+[org/gnome/shell/extensions/blur-my-shell/dash-to-dock]
+blur=true
+unblur-in-overview=true
+
+# Wallpaper default IGN (solid-*.jpg disalin ke /usr/share/backgrounds/ign/ saat build)
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/ign/solid-654321.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/ign/solid-654321.jpg'
+picture-options='zoom'
+primary-color='#654321'
+secondary-color='#654321'
+color-shading-type='solid'
+
+# Pastikan tombol power/logout/restart tidak disembunyikan oleh kebijakan lockdown atau GDM
+[org/gnome/desktop/lockdown]
+disable-log-out=false
+
+[org/gnome/login-screen]
+disable-restart-buttons=false
+
+# Pastikan Quick Settings & tombol power di pojok kanan atas selalu tampil
+[org/gnome/shell/extensions/just-perfection]
+quick-settings=true
+quick-settings-dark-mode=true
+quick-settings-night-light=true
+quick-settings-airplane-mode=true
+power-icon=true
+panel-button-padding-size=0
