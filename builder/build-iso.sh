@@ -26,7 +26,7 @@ Profil tersedia (default: bayu-mini):
   dvd         IGN26 DVD installer (TUI)                -> out/ign26-dvd-YYYYMMDD-HHMM.iso
   server      IGN26 Server installer (TUI)             -> out/ign26-server-YYYYMMDD-HHMM.iso
   bayu-mini   IGN26 Desktop BAYU (mini)                -> out/ign26-bayu-mini-live-YYYYMMDD-HHMM.iso
-  bayu-besar  IGN26 Desktop BAYU (+firefox, libreoffice) -> out/ign26-bayu-besar-live-YYYYMMDD-HHMM.iso
+  bayu-besar  IGN26 Desktop BAYU (+firefox, libreoffice) -> out/ign26-bayu-live-YYYYMMDD-HHMM.iso
 
 Variabel lingkungan opsional:
   PROFILE        Nama profil di builder/profiles/ (default: bayu-mini)
@@ -56,7 +56,7 @@ WORK=/var/tmp/live
 ROOTFS=$WORK/rootfs
 TREE=$WORK/iso
 TIMESTAMP=$(TZ=Asia/Jakarta date +%Y%m%d-%H%M)
-if [[ $IMAGE_NAME == ign26-bayu-mini || $IMAGE_NAME == ign26-bayu-besar ]]; then
+if [[ $IMAGE_NAME == ign26-bayu-mini || $IMAGE_NAME == ign26-bayu || $IMAGE_NAME == ign26-cosmic-mini || $IMAGE_NAME == ign26-cosmic || $IMAGE_NAME == ign26-gnome-mini || $IMAGE_NAME == ign26-gnome ]]; then
   ISO=/out/$IMAGE_NAME-live-$TIMESTAMP.iso
 else
   ISO=/out/$IMAGE_NAME-$TIMESTAMP.iso
@@ -115,6 +115,32 @@ cp "$ROOTFS/lib/modules/$KVER/vmlinuz" "$TREE/boot/vmlinuz"
 mv "$ROOTFS/boot/initramfs-live.img" "$TREE/boot/initrd.img"
 release_root "$ROOTFS"
 rm -rf "$ROOTFS"/tmp/* "$ROOTFS"/var/tmp/* "$ROOTFS"/var/cache/dnf/*
+
+# Replace remaining AlmaLinux/Fedora logo icons with IGN logo before squashfs.
+IGN_SVG="$ROOTFS/usr/share/icons/hicolor/scalable/apps/ign.svg"
+IGN_PNG="$ROOTFS/usr/share/icons/hicolor/128x128/apps/ign.png"
+if [[ -f $IGN_SVG ]]; then
+  while IFS= read -r -d '' f; do
+    case "$f" in
+      *.svg) cp -f "$IGN_SVG" "$f" ;;
+      *.png) [[ -f $IGN_PNG ]] && cp -f "$IGN_PNG" "$f" ;;
+    esac
+  done < <(find "$ROOTFS/usr/share/pixmaps" "$ROOTFS/usr/share/icons" -type f \
+    \( -iname '*almalinux-logo*' -o -iname '*fedora-logo*' -o -iname 'system-logo-white.*' \) -print0 2>/dev/null)
+  [[ -x $ROOTFS/usr/bin/gtk-update-icon-cache ]] &&
+    chroot "$ROOTFS" gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
+fi
+
+# Ensure Settings -> System -> About displays IGN branding instead of AlmaLinux.
+for osrel in "$ROOTFS/usr/lib/os-release" "$ROOTFS/etc/os-release"; do
+  if [[ -f $osrel && ! -L $osrel ]]; then
+    sed -i \
+      -e "s|^NAME=.*|NAME=\"IGOS Nusantara 26\"|" \
+      -e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"$DISTRO_NAME\"|" \
+      -e "s|^LOGO=.*|LOGO=ign|" \
+      "$osrel"
+  fi
+done
 
 comp=${SQUASHFS_COMP:-}
 if [[ -z $comp ]]; then

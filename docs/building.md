@@ -53,7 +53,7 @@ make all PROFILE=base # builder + kernel packages, then the Base/Core live ISO
 
 | Target | Runs | Does |
 |---|---|---|
-| `make iso` | `builder/build-iso.sh` | Builds the live ISO of `PROFILE` (`base`, `server`, `igos`, `almalinux`), using `out/repo` and the profile's repositories. |
+| `make iso` | `builder/build-iso.sh` | Builds the live ISO of `PROFILE` (`base`, `server`, `igos`, `almalinux`), using the local DNF repositories `repo-builder-lokal` (`igos-builder/out/repo`) and `repo-bayu-lokal` (`igos-bayu/out/repo`) when their `repodata` exists, plus the profile's configured repositories. These local repositories are mounted for ISO builds only. |
 | `make image` | `builder/build-image.sh` | Builds a bootable qcow2 disk image of `PROFILE`. |
 | `make all` | | `packages`, then `iso`. |
 

@@ -1,0 +1,73 @@
+#!/bin/sh
+# Wrapper ringan untuk mengarahkan perintah dnf ke microdnf
+
+MICRODNF="/usr/bin/microdnf"
+
+if [ ! -x "$MICRODNF" ]; then
+    echo "Error: $MICRODNF tidak ditemukan atau tidak bisa dieksekusi." >&2
+    exit 1
+fi
+
+# Jika tidak ada argumen, tampilkan help dari microdnf
+if [ "$#" -eq 0 ]; then
+    exec "$MICRODNF" --help
+fi
+
+# Ambil argumen pertama (abaikan sementara jika diawali tanda '-')
+CMD="$1"
+for arg in "$@"; do
+    case "$arg" in
+        -*) continue ;;
+        *) CMD="$arg"; break ;;
+    esac
+done
+
+case "$CMD" in
+    # Perintah yang didukung penuh oleh microdnf
+    install|remove|reinstall|update|upgrade|makecache|clean|repoquery|leaves|module|repolist|distro-sync)
+        exec "$MICRODNF" "$@"
+        ;;
+
+    # Alias umum di dnf -> diterjemahkan ke perintah microdnf
+    erase)
+        shift
+        exec "$MICRODNF" remove "$@"
+        ;;
+
+    # Perintah yang TIDAK didukung microdnf -> beri pesan ramah & alternatif
+    search)
+        echo "Info: Sistem minimalis ini memakai microdnf, perintah 'dnf search' tidak didukung." >&2
+        echo "Alternatif: gunakan 'dnf repoquery \"*kata_kunci*\"' atau 'microdnf repoquery'." >&2
+        exit 1
+        ;;
+    info)
+        echo "Info: Perintah 'dnf info' tidak tersedia di microdnf." >&2
+        echo "Alternatif: gunakan 'rpm -qi <paket>' untuk paket yang sudah terpasang." >&2
+        exit 1
+        ;;
+    list)
+        echo "Info: Perintah 'dnf list' tidak tersedia di microdnf." >&2
+        echo "Alternatif: gunakan 'rpm -qa' (paket terpasang) atau 'dnf repoquery'." >&2
+        exit 1
+        ;;
+    autoremove)
+        echo "Info: Perintah 'dnf autoremove' tidak tersedia di microdnf." >&2
+        echo "Alternatif: cek daftar paket dengan 'dnf leaves' lalu hapus manual dengan 'dnf remove'." >&2
+        exit 1
+        ;;
+    history|group|groupinstall|groupremove|provides|whatprovides)
+        echo "Info: Perintah 'dnf $CMD' tidak didukung oleh microdnf pada image minimalis ini." >&2
+        echo "Saran: pasang paket 'dnf' penuh terlebih dahulu jika membutuhkan fitur ini:" >&2
+        echo "       microdnf install dnf" >&2
+        exit 1
+        ;;
+
+    # Argumen lain (misal --help, --version) langsung diteruskan
+    -*)
+        exec "$MICRODNF" "$@"
+        ;;
+    *)
+        echo "Info: Perintah '$CMD' mungkin tidak didukung oleh microdnf." >&2
+        exec "$MICRODNF" "$@"
+        ;;
+esac

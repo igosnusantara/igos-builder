@@ -23,13 +23,40 @@ run_in_builder() {
   podman=podman; [[ $EUID == 0 ]] || podman="sudo podman"
   $podman image exists "$image" ||
     $podman build -t "$image" -f "$root/packaging/Containerfile" "$root/packaging"
+  local wallpaper_dir=$root/wallpaper
+  if [[ -d $wallpaper_dir ]]; then wallpaper_dir=$(realpath "$wallpaper_dir"); else wallpaper_dir=$(mktemp -d); fi
+  local repo_builder_mount=()
+  local repo_bayu_mount=()
+  if [[ $(basename "$0") == build-iso.sh ]]; then
+    local repo_bayu=${REPO_BAYU:-$root/../igos-bayu/out/repo}
+    repo_builder_mount=(-v "$root/out/repo":/repo-builder:ro)
+    echo "Repositori lokal (host):"
+    if [[ -d $root/out/repo/repodata ]]; then
+      echo "  - repo-builder-lokal : $root/out/repo -> /repo-builder (aktif)"
+    else
+      echo "  - repo-builder-lokal : $root/out/repo (repodata tidak ada, dilewati)"
+    fi
+    if [[ -d $repo_bayu ]]; then
+      repo_bayu=$(realpath "$repo_bayu")
+      repo_bayu_mount=(-v "$repo_bayu":/repo-bayu:ro)
+      if [[ -d $repo_bayu/repodata ]]; then
+        echo "  - repo-bayu-lokal : $repo_bayu -> /repo-bayu (aktif)"
+      else
+        echo "  - repo-bayu-lokal : $repo_bayu (repodata tidak ada, dilewati)"
+      fi
+    else
+      echo "  - repo-bayu-lokal : $repo_bayu (direktori tidak ditemukan, dilewati)"
+    fi
+  fi
   exec $podman run --rm --privileged --network host -v /dev:/dev \
     ${SQUASHFS_COMP:+-e SQUASHFS_COMP="$SQUASHFS_COMP"} \
     ${MINIMAL_MODE:+-e MINIMAL_MODE="$MINIMAL_MODE"} \
+    ${GNOME_MODE:+-e GNOME_MODE="$GNOME_MODE"} \
     -e KEEP_CACHE="${KEEP_CACHE:-1}" -e DNF_OFFLINE="${DNF_OFFLINE:-0}" \
     -v "$here":/builder:ro -v "$here/profiles":/profiles:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
-    -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro \
-    -v "$root/out/repo":/repo:ro -v "$root/out":/out -v "$dnf_cache":/var/cache/dnf \
+    -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro -v "$wallpaper_dir":/wallpaper:ro \
+    "${repo_bayu_mount[@]}" \
+    "${repo_builder_mount[@]}" -v "$root/out":/out -v "$dnf_cache":/var/cache/dnf \
     "$image" bash "/builder/$(basename "$0")" --inside
 }
 
@@ -53,10 +80,23 @@ install_root() {
     cp -a /rootfs-overlay/etc/pki/rpm-gpg/. /etc/pki/rpm-gpg/
   fi
   local extra_repos=()
-  # Local out/repo (kernel 7.4 .ign26, kernel-headers, akmod-wl, usb_modeswitch,
+  local active_local_repos=()
+  # Local repo-builder-lokal (kernel 7.4 .ign26, kernel-headers, akmod-wl, usb_modeswitch,
   # lapis built by igos-builder) takes part at build time when repodata exists.
-  if [[ -d /repo/repodata ]]; then
-    extra_repos+=(--repofrompath="igos-local,file:///repo" --setopt=igos-local.gpgcheck=0)
+  if [[ -d /repo-builder/repodata ]]; then
+    extra_repos+=(--repofrompath="repo-builder-lokal,file:///repo-builder" --setopt=repo-builder-lokal.gpgcheck=0)
+    active_local_repos+=("repo-builder-lokal (file:///repo-builder)")
+  fi
+  # Local repo-bayu-lokal (e.g. /home/github/igosnusantara/igos-bayu/out/repo)
+  # takes part at build time when mounted and repodata exists.
+  if [[ -d /repo-bayu/repodata ]]; then
+    extra_repos+=(--repofrompath="repo-bayu-lokal,file:///repo-bayu" --setopt=repo-bayu-lokal.gpgcheck=0)
+    active_local_repos+=("repo-bayu-lokal (file:///repo-bayu)")
+  fi
+  if (( ${#active_local_repos[@]} > 0 )); then
+    echo "Repositori lokal aktif untuk dnf: ${active_local_repos[*]}"
+  else
+    echo "Repositori lokal aktif untuk dnf: (tidak ada)"
   fi
   # Allow overriding the external Bayu repository URL via BAYU_REPO_URL.
   if [[ -n ${BAYU_REPO_URL:-} && -f /repos.d/bayu.repo ]]; then
@@ -155,7 +195,7 @@ configure_root() {
       fi
     fi
     if [[ ${AUTOLOGIN:-no} == yes && $(chr rpm -q bayu-dm >/dev/null 2>&1; echo $?) -eq 0 ]]; then
-      printf '[Autologin]\nUser=%s\nSession=bayu\n' "$USER_NAME" > "$dir/etc/bayu-dm.conf"
+      printf '[Autologin]\nUser=%s\nSession=bayu-wayland\n' "$USER_NAME" > "$dir/etc/bayu-dm.conf"
     fi
   fi
   if [[ -n ${ROOT_PASSWORD:-} ]]; then echo "root:$ROOT_PASSWORD" | chr chpasswd; else chr passwd -l root; fi
@@ -165,6 +205,7 @@ configure_root() {
   local services=${SERVICES-"bayu-dm.service NetworkManager.service"}
   for svc in $services; do
     if chr systemctl list-unit-files "$svc" >/dev/null 2>&1; then
+      chr systemctl unmask "$svc" 2>/dev/null || true
       chr systemctl enable "$svc"
     fi
   done
@@ -191,6 +232,43 @@ configure_root() {
   # A profile's own icons, such as its logo, join the hicolor cache.
   [[ -x $dir/usr/bin/gtk-update-icon-cache ]] &&
     chroot "$dir" gtk-update-icon-cache -qf /usr/share/icons/hicolor
+
+  # Copy solid-*.jpg wallpapers from repo wallpaper/ when building.
+  if compgen -G "/wallpaper/solid-*.jpg" >/dev/null; then
+    mkdir -p "$dir/usr/share/backgrounds/ign"
+    cp -a /wallpaper/solid-*.jpg "$dir/usr/share/backgrounds/ign/"
+  fi
+
+  # Compile GSettings schemas bundled by local GNOME Shell extensions (if any).
+  if [[ -x $dir/usr/bin/glib-compile-schemas && -d $dir/usr/share/gnome-shell/extensions ]]; then
+    for sdir in "$dir"/usr/share/gnome-shell/extensions/*/schemas; do
+      [[ -d $sdir ]] || continue
+      chr glib-compile-schemas "${sdir#"$dir"}"
+    done
+  fi
+
+  # Update dconf database when profile ships defaults under /etc/dconf/db/local.d.
+  if [[ -x $dir/usr/bin/dconf && -d $dir/etc/dconf/db/local.d ]]; then
+    if [[ ${GNOME_MODE:-dark} == light && -f $dir/etc/dconf/db/local.d/00-ign26-gnome ]]; then
+      sed -i \
+        -e "s/^color-scheme='prefer-dark'/color-scheme='default'/" \
+        -e "s/^# gtk-theme='Adwaita'/gtk-theme='Adwaita'/" \
+        -e "s/^# accent-color='blue'/accent-color='blue'/" \
+        -e "s/^background-opacity=0.75/background-opacity=0.60/" \
+        "$dir/etc/dconf/db/local.d/00-ign26-gnome"
+    fi
+    mkdir -p "$dir/etc/dconf/profile" "$dir/etc/dconf/db/local.d"
+    cat > "$dir/etc/dconf/profile/user" <<'EOF'
+user-db:user
+system-db:local
+EOF
+    chr dconf update
+  fi
+
+  # Register Flathub remote by default when flatpak is installed (non-fatal offline).
+  if [[ -x $dir/usr/bin/flatpak ]]; then
+    chr flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+  fi
 
   # Anaconda goes on when rsync fails with any code but 11, and stops later at
   # systemd-machine-id-setup without saying why (rhbz#1963778): installs say

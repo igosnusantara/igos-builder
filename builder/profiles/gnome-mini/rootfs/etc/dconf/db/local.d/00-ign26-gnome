@@ -1,11 +1,11 @@
 # Aktifkan ekstensi inti secara default (pastikan UUID sesuai isi /usr/share/gnome-shell/extensions/*/metadata.json di EL10)
 [org/gnome/shell]
-enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ign-power-menu@igos-nusantara.or.id']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'appindicatorsupport@rgcjonas.gmail.com', 'apps-menu@gnome-shell-extensions.gcampax.github.com', 'places-menu@gnome-shell-extensions.gcampax.github.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ign-power-menu@igos-nusantara.or.id', 'netspeedsimplified@prateekmedia.extension', 'caffeine@patapon.info', 'clipboard-indicator@tudmotu.com']
 # Diagnosa: jika Quick Settings tidak tampil akibat version mismatch ekstensi di EL10,
 # nonaktifkan baris enabled-extensions di atas lalu aktifkan baris di bawah ini:
 # enabled-extensions=[]
 disable-user-extensions=false
-favorite-apps=['org.mozilla.firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
+favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'vlc.desktop', 'org.gnome.Ptyxis.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop']
 
 # Tombol jendela lengkap: Minimize, Maximize, Close
 [org/gnome/desktop/wm/preferences]
@@ -91,3 +91,25 @@ quick-settings-night-light=true
 quick-settings-airplane-mode=true
 power-icon=true
 panel-button-padding-size=0
+
+# Net Speed Simplified: tampilkan kecepatan upload & download bersamaan di kanan panel
+[org/gnome/shell/extensions/netspeedsimplified]
+mode=3
+wpos=0
+wposext=0
+isvertical=false
+limitunit=0
+shortenunits=true
+hideindicator=false
+refreshtime=2.0
+
+# Caffeine: selalu tampilkan ikon di panel atas
+[org/gnome/shell/extensions/caffeine]
+show-indicator='always'
+show-notifications=true
+
+# Clipboard Indicator: batas riwayat wajar (30 item)
+[org/gnome/shell/extensions/clipboard-indicator]
+history-size=30
+preview-size=30
+disable-down-arrow=true

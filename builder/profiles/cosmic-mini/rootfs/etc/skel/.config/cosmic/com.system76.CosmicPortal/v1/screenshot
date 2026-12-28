@@ -1,0 +1,10 @@
+(
+    save_location: Clipboard,
+    choice: Window,
+    last_rectangle: Some((
+        left: 882,
+        top: 67,
+        right: 883,
+        bottom: 68,
+    )),
+)

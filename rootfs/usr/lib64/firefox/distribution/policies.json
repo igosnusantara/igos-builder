@@ -1,0 +1,109 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableFirefoxAccounts": false,
+    "DisableFeedbackCommands": true,
+    "DontCheckDefaultBrowser": true,
+    "OfferToSaveLogins": false,
+    "HardwareAcceleration": true,
+    "NoDefaultBookmarks": true,
+    "DisplayBookmarksToolbar": "always",
+    "OverrideFirstRunPage": "https://igos-nusantara.or.id",
+    "Homepage": {
+      "URL": "https://igos-nusantara.or.id",
+      "Locked": false,
+      "StartPage": "homepage"
+    },
+    "Bookmarks": [
+      {
+        "Title": "IGN",
+        "URL": "https://igos-nusantara.or.id/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "IGNrepo",
+        "URL": "https://repo.igos-nusantara.or.id/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "IGNr2",
+        "URL": "https://r2.igos-nusantara.or.id/",
+        "Placement": "toolbar"
+      },
+      {
+        "Title": "IGNwiki",
+        "URL": "https://igos-nusantara.or.id/wiki/",
+        "Placement": "toolbar"
+      }
+    ],
+    "FirefoxHome": {
+      "Search": true,
+      "TopSites": true,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Pocket": false,
+      "SponsoredPocket": false,
+      "Snippets": false
+    },
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false
+    },
+    "Preferences": {
+      "widget.use-xdg-desktop-portal.file-picker": {
+        "Value": 1,
+        "Status": "default"
+      },
+      "media.ffmpeg.vaapi.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "media.rdd-ffmpeg.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.cache.disk.enable": {
+        "Value": false,
+        "Status": "default"
+      },
+      "browser.cache.memory.enable": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.cache.memory.capacity": {
+        "Value": 65536,
+        "Status": "default"
+      },
+      "browser.tabs.unloadOnLowMemory": {
+        "Value": true,
+        "Status": "default"
+      },
+      "dom.ipc.processCount": {
+        "Value": 4,
+        "Status": "default"
+      },
+      "browser.sessionstore.interval": {
+        "Value": 60000,
+        "Status": "default"
+      },
+      "browser.preferences.defaultPerformanceSettings.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "layers.acceleration.force-enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.uiCustomization.state": {
+        "Value": "{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[],\"nav-bar\":[\"back-button\",\"forward-button\",\"stop-reload-button\",\"urlbar-container\",\"downloads-button\",\"unified-extensions-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[\"firefox-view-button\",\"tabbrowser-tabs\",\"new-tab-button\",\"alltabs-button\"],\"vertical-tabs\":[],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"developer-button\"],\"dirtyAreaCache\":[\"nav-bar\",\"vertical-tabs\",\"PersonalToolbar\",\"toolbar-menubar\",\"TabsToolbar\"],\"currentVersion\":20,\"newElementCount\":2}",
+        "Status": "default"
+      }
+    }
+  }
+}

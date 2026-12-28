@@ -1,0 +1,14 @@
+[
+    (
+        app_id: "cn.wps.wps_365.wpp",
+        launch_count: 1,
+    ),
+    (
+        app_id: "org.kde.okular",
+        launch_count: 1,
+    ),
+    (
+        app_id: "org.kde.ark",
+        launch_count: 1,
+    ),
+]
