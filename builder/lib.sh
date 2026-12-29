@@ -25,6 +25,7 @@ run_in_builder() {
     $podman build -t "$image" -f "$root/packaging/Containerfile" "$root/packaging"
   local wallpaper_dir=$root/wallpaper
   if [[ -d $wallpaper_dir ]]; then wallpaper_dir=$(realpath "$wallpaper_dir"); else wallpaper_dir=$(mktemp -d); fi
+  local bahan_dir=$root/bahan
   local repo_builder_mount=()
   local repo_bayu_mount=()
   if [[ $(basename "$0") == build-iso.sh ]]; then
@@ -55,6 +56,7 @@ run_in_builder() {
     -e KEEP_CACHE="${KEEP_CACHE:-1}" -e DNF_OFFLINE="${DNF_OFFLINE:-0}" \
     -v "$here":/builder:ro -v "$here/profiles":/profiles:ro -v "$root/packaging":/packaging:ro -v "$config":/profile.conf:ro \
     -v "$repos":/repos.d:ro -v "$overlay":/overlay:ro -v "$rootfs_overlay":/rootfs-overlay:ro -v "$wallpaper_dir":/wallpaper:ro \
+    -v "$bahan_dir":/bahan:ro \
     "${repo_bayu_mount[@]}" \
     "${repo_builder_mount[@]}" -v "$root/out":/out -v "$dnf_cache":/var/cache/dnf \
     "$image" bash "/builder/$(basename "$0")" --inside
@@ -239,7 +241,7 @@ configure_root() {
     cp -a /wallpaper/solid-*.jpg "$dir/usr/share/backgrounds/ign/"
   fi
   if [[ -d "$dir/usr/share/icons/hicolor/22x22/apps" ]]; then
-    cp -a /bahan/ign-monokrom.png  "$dir/usr/share/icons/hicolor/22x22/apps/ign.png"
+    cp -a /bahan/ign-logo-monokrom.png "$dir/usr/share/icons/hicolor/22x22/apps/ign.png"
   fi
 
   # Compile GSettings schemas bundled by local GNOME Shell extensions (if any).
