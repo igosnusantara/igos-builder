@@ -238,6 +238,9 @@ configure_root() {
     mkdir -p "$dir/usr/share/backgrounds/ign"
     cp -a /wallpaper/solid-*.jpg "$dir/usr/share/backgrounds/ign/"
   fi
+  if [[ -d "$dir/usr/share/icons/hicolor/22x22/apps" ]]; then
+    cp -a /bahan/ign-monokrom.png  "$dir/usr/share/icons/hicolor/22x22/apps/ign.png"
+  fi
 
   # Compile GSettings schemas bundled by local GNOME Shell extensions (if any).
   if [[ -x $dir/usr/bin/glib-compile-schemas && -d $dir/usr/share/gnome-shell/extensions ]]; then
