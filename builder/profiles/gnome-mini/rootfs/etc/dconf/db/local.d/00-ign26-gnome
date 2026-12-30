@@ -24,7 +24,8 @@ clock-show-date=true
 clock-show-weekday=true
 clock-show-seconds=false
 enable-hot-corners=false
-monospace-font-name='Noto Sans Mono 11'
+font-name='Noto Sans 10'
+monospace-font-name='JetBrains Mono 10'
 
 # Touchpad: ketuk untuk klik & natural scroll
 [org/gnome/desktop/peripherals/touchpad]

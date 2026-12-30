@@ -18,6 +18,15 @@ run_in_builder() {
   rootfs_overlay=$root/rootfs
   if [[ -d $rootfs_overlay ]]; then rootfs_overlay=$(realpath "$rootfs_overlay"); else rootfs_overlay=$(mktemp -d); fi
   local dnf_cache=${DNF_CACHE:-$root/.cache/dnf}
+  local dnf_offline=${DNF_OFFLINE:-0}
+  case "$dnf_offline" in
+    0|1|2) ;;
+    *) echo "DNF_OFFLINE harus 0, 1, atau 2 (dapat: $dnf_offline)" >&2; exit 1 ;;
+  esac
+  if [[ $dnf_offline == 2 && $(basename "$0") != build-iso.sh ]]; then
+    echo "DNF_OFFLINE=2 hanya berlaku untuk build-iso.sh" >&2
+    exit 1
+  fi
   mkdir -p "$root/out/repo" "$dnf_cache"
   image=${BUILDER_IMAGE:-igos-builder}
   podman=podman; [[ $EUID == 0 ]] || podman="sudo podman"
@@ -30,6 +39,10 @@ run_in_builder() {
   local repo_bayu_mount=()
   if [[ $(basename "$0") == build-iso.sh ]]; then
     local repo_bayu=${REPO_BAYU:-$root/../igos-bayu/out/repo}
+    if [[ $dnf_offline == 2 && ! -d $repo_bayu/repodata ]]; then
+      echo "DNF_OFFLINE=2 memerlukan repo lokal Bayu dengan repodata: $repo_bayu" >&2
+      exit 1
+    fi
     repo_builder_mount=(-v "$root/out/repo":/repo-builder:ro)
     echo "Repositori lokal (host):"
     if [[ -d $root/out/repo/repodata ]]; then
@@ -94,6 +107,27 @@ install_root() {
   if [[ -d /repo-bayu/repodata ]]; then
     extra_repos+=(--repofrompath="repo-bayu-lokal,file:///repo-bayu" --setopt=repo-bayu-lokal.gpgcheck=0)
     active_local_repos+=("repo-bayu-lokal (file:///repo-bayu)")
+  elif [[ ${DNF_OFFLINE:-0} == 2 ]]; then
+    echo "DNF_OFFLINE=2 memerlukan repo lokal Bayu dengan repodata di /repo-bayu" >&2
+    return 1
+  fi
+  if [[ ${DNF_OFFLINE:-0} == 2 ]]; then
+    # Refresh the local Bayu repository and prefer it for every package it
+    # contains. Keep the configured online Bayu repo enabled for packages that
+    # are not in the local build repo (for example lapis and nabau).
+    dnf -y --setopt=reposdir=/repos.d "${extra_repos[@]}" \
+      --disablerepo='*' --enablerepo=repo-bayu-lokal --refresh makecache
+    local local_bayu_pkgs
+    local_bayu_pkgs=$(dnf -q --setopt=reposdir=/repos.d "${extra_repos[@]}" \
+      --disablerepo='*' --enablerepo=repo-bayu-lokal \
+      repoquery --available --qf '%{name}' | sort -u | paste -sd, -)
+    if [[ -z $local_bayu_pkgs ]]; then
+      echo "DNF_OFFLINE=2 tidak menemukan paket di repo lokal Bayu (/repo-bayu)" >&2
+      return 1
+    fi
+    # Prevent the online Bayu repo from replacing a locally built package
+    # with a different build; packages absent locally remain available online.
+    extra_repos+=(--setopt="igos-bayu.excludepkgs=$local_bayu_pkgs")
   fi
   if (( ${#active_local_repos[@]} > 0 )); then
     echo "Repositori lokal aktif untuk dnf: ${active_local_repos[*]}"
@@ -116,8 +150,10 @@ install_root() {
   for pkg in ${EXCLUDE_PACKAGES:-}; do
     dnf_opts+=(--exclude="$pkg")
   done
-  if [[ ${DNF_OFFLINE:-0} == 1 ]]; then
+  if [[ ${DNF_OFFLINE:-0} == 1 || ${DNF_OFFLINE:-0} == 2 ]]; then
     # Try cache-only first; fall back to online repos if any RPM/metadata is missing.
+    # DNF_OFFLINE=2 requires local Bayu repo packages and can fetch packages
+    # absent locally from the configured online Bayu repo.
     # shellcheck disable=SC2086
     if ! dnf -y --installroot="$dir" --releasever="$RELEASEVER" --setopt=reposdir=/repos.d "${extra_repos[@]}" \
       "${dnf_opts[@]}" --cacheonly install $PACKAGES "$@"; then
@@ -231,18 +267,16 @@ configure_root() {
     done
   fi
 
-  # A profile's own icons, such as its logo, join the hicolor cache.
-  [[ -x $dir/usr/bin/gtk-update-icon-cache ]] &&
-    chroot "$dir" gtk-update-icon-cache -qf /usr/share/icons/hicolor
-
   # Copy solid-*.jpg wallpapers from repo wallpaper/ when building.
   if compgen -G "/wallpaper/solid-*.jpg" >/dev/null; then
     mkdir -p "$dir/usr/share/backgrounds/ign"
     cp -a /wallpaper/solid-*.jpg "$dir/usr/share/backgrounds/ign/"
   fi
-  if [[ -d "$dir/usr/share/icons/hicolor/22x22/apps" ]]; then
-    cp -a /bahan/ign-logo-monokrom.png "$dir/usr/share/icons/hicolor/22x22/apps/ign.png"
-  fi
+  install -d -m 0755 "$dir/usr/share/icons/hicolor"
+  cp -a /bahan/hicolor/. "$dir/usr/share/icons/hicolor/"
+  # Refresh hicolor after copying the IGN icon theme assets.
+  [[ -x $dir/usr/bin/gtk-update-icon-cache ]] &&
+    chroot "$dir" gtk-update-icon-cache -qf /usr/share/icons/hicolor
 
   # Compile GSettings schemas bundled by local GNOME Shell extensions (if any).
   if [[ -x $dir/usr/bin/glib-compile-schemas && -d $dir/usr/share/gnome-shell/extensions ]]; then

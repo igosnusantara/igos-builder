@@ -33,6 +33,10 @@ Variabel lingkungan opsional:
   CONFIG         Override file profile.conf
   REPOS          Override direktori repos.d
   BUILDER_IMAGE  Nama image container podman (default: igos-builder)
+  DNF_OFFLINE    0: online (default); 1: cache dahulu lalu fallback online;
+                 2: wajib gunakan repo lokal ../igos-bayu/out/repo jika paket tersedia,
+                    paket yang tidak ada dapat diambil dari repo online; coba cache dulu
+  REPO_BAYU      Override direktori repo lokal Bayu (default: ../igos-bayu/out/repo)
   SQUASHFS_COMP  Kompresi SquashFS: zstd atau xz (default: xz untuk MINIMAL_MODE=yes, zstd untuk lainnya)
 EOF
   exit 0
@@ -76,6 +80,19 @@ configure_root "$ROOTFS"
 if [[ -d /rootfs-overlay ]]; then
   cp -a /rootfs-overlay/. "$ROOTFS/"
 fi
+# Refresh the desktop IGN icons after overlays so the selected profiles use
+# the assets shipped in bahan/hicolor.
+icon_root="$ROOTFS/usr/share/icons/hicolor"
+case "$IMAGE_NAME" in
+  ign26-bayu-mini|ign26-bayu|ign26-cosmic-mini|ign26-cosmic|ign26-gnome-mini|ign26-gnome)
+    for icon_size in 16x16 22x22 24x24 32x32 36x36 48x48; do
+      source_icon="/bahan/hicolor/$icon_size/apps/ign.png"
+      [[ -f $source_icon ]] || continue
+      install -d -m 0755 "$icon_root/$icon_size/apps"
+      cp -f "$source_icon" "$icon_root/$icon_size/apps/ign.png"
+    done
+    ;;
+esac
 if chroot "$ROOTFS" rpm -q nabau >/dev/null 2>&1; then
   mkdir -p "$ROOTFS/etc/nabau"
   cat > "$ROOTFS/etc/nabau/nabau.conf" <<EOF
@@ -120,15 +137,25 @@ rm -rf "$ROOTFS"/tmp/* "$ROOTFS"/var/tmp/* "$ROOTFS"/var/cache/dnf/*
 IGN_SVG="$ROOTFS/usr/share/icons/hicolor/scalable/apps/ign.svg"
 IGN_PNG="$ROOTFS/usr/share/icons/hicolor/128x128/apps/ign.png"
 if [[ -f $IGN_SVG ]]; then
+  # GNOME's Activities button uses this icon name from the active icon theme.
+  # Replace the Adwaita copy as well, which is separate from hicolor/ign.png.
+  activities_icon="$ROOTFS/usr/share/icons/Adwaita/scalable/places/start-here-symbolic.svg"
+  if [[ -d $(dirname "$activities_icon") ]]; then
+    cp -f /bahan/ign.svg "$activities_icon"
+  fi
   while IFS= read -r -d '' f; do
     case "$f" in
       *.svg) cp -f "$IGN_SVG" "$f" ;;
+      *almalinux-gdm-logo*.png) cp -f /bahan/ign-gdm-monokrom-300x72.png "$f" ;;
       *.png) [[ -f $IGN_PNG ]] && cp -f "$IGN_PNG" "$f" ;;
     esac
   done < <(find "$ROOTFS/usr/share/pixmaps" "$ROOTFS/usr/share/icons" -type f \
-    \( -iname '*almalinux-logo*' -o -iname '*fedora-logo*' -o -iname 'system-logo-white.*' \) -print0 2>/dev/null)
-  [[ -x $ROOTFS/usr/bin/gtk-update-icon-cache ]] &&
-    chroot "$ROOTFS" gtk-update-icon-cache -qf /usr/share/icons/hicolor || true
+    \( -iname '*almalinux-logo*' -o -iname '*almalinux-gdm-logo*' -o -iname '*fedora-logo*' -o -iname 'system-logo-white.*' -o -iname 'system-logo-icon.*' \) -print0 2>/dev/null)
+fi
+
+# Rebuild hicolor's cache after all logo files have reached their final paths.
+if [[ -x $ROOTFS/usr/bin/gtk-update-icon-cache ]]; then
+  chroot "$ROOTFS" gtk-update-icon-cache -qf /usr/share/icons/hicolor
 fi
 
 # Ensure Settings -> System -> About displays IGN branding instead of AlmaLinux.
@@ -151,24 +178,56 @@ if [[ $comp == xz ]]; then
 else
   mksquashfs "$ROOTFS" "$TREE/LiveOS/squashfs.img" -comp zstd -noappend -quiet
 fi
+mkdir -p "$TREE/boot/grub/fonts"
+cp -f /bahan/grub/fonts/unicode.pf2 "$TREE/boot/grub/fonts/unicode.pf2"
+cp -f /bahan/grub/splash-burung.png "$TREE/boot/grub/splash-burung.png"
 cat > "$TREE/boot/grub/grub.cfg" <<EOF
 set default=0
-set timeout=5
+set timeout=12
+
+insmod all_video
+insmod efi_gop
+insmod efi_uga
+insmod ext2
+insmod gfxterm
+insmod gzio
+insmod part_gpt
+insmod part_msdos
+insmod png
+insmod video_bochs
+insmod video_cirrus
+
+if loadfont /boot/grub/fonts/unicode.pf2 ; then
+  set gfxpayload=keep
+  set gfxmode=800x600,auto
+  terminal_output gfxterm
+fi
+
+background_image /boot/grub/splash-burung.png
+
 menuentry "Start $DISTRO_NAME" {
   linux /boot/vmlinuz $CMDLINE quiet
   initrd /boot/initrd.img
 }
 menuentry "Start $DISTRO_NAME (basic graphics)" {
-  linux /boot/vmlinuz $CMDLINE nomodeset
+  linux /boot/vmlinuz $CMDLINE nomodeset quiet
   initrd /boot/initrd.img
 }
-submenu "Troubleshooting" {
-  menuentry "Start $DISTRO_NAME (verbose)" {
+submenu "Troubleshooting -->" {
+  menuentry "Start IGOS Nusantara (verbose)" {
     linux /boot/vmlinuz $CMDLINE systemd.show_status=1 rd.shell panic=0
     initrd /boot/initrd.img
   }
-  menuentry "Start $DISTRO_NAME (verbose, without the Broadcom wl driver)" {
+  menuentry "Start IGOS Nusantara (verbose, without the Broadcom wl driver)" {
     linux /boot/vmlinuz $CMDLINE systemd.show_status=1 rd.shell panic=0 modprobe.blacklist=wl
+    initrd /boot/initrd.img
+  }
+  menuentry "Start IGOS Nusantara (basic graphics, acpi=off)" {
+    linux /boot/vmlinuz $CMDLINE nomodeset acpi=off quiet
+    initrd /boot/initrd.img
+  }
+  menuentry "Test this media & start" {
+    linux /boot/vmlinuz $CMDLINE rd.live.check quiet
     initrd /boot/initrd.img
   }
 }

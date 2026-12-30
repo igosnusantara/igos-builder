@@ -44,6 +44,27 @@ the ISO on it, which boots as a USB drive.
 Results are in `out/e2e/<scenario>/`: `result.txt`, the screenshots, the
 installation logs and `system.txt`; the disks too when the scenario failed.
 
+## Live Desktop screenshot mode
+
+To boot a Live ISO (BAYU, GNOME, or COSMIC) without creating `.qcow2` disks or
+running the installer, wait until the desktop stops changing, and capture
+`live-desktop.png`:
+
+```sh
+tests/installer/e2e.py --live-desktop --iso out/igos-bayu-live.iso --out-dir out/e2e/bayu-live
+tests/installer/e2e.py --live-desktop --iso out/igos-gnome-live.iso --out-dir out/e2e/gnome-live --cpus 2 --mem 4096 --timeout 240 --stable-seconds 10
+```
+
+Options for `--live-desktop`:
+
+- `--iso PATH`: path to the Live ISO file.
+- `--out-dir DIR`: output directory for `live-desktop.png` (default: `out/e2e/live-desktop`).
+- `--cpus N`: vCPU count for QEMU (default: `2`).
+- `--mem SIZE`: RAM size for QEMU, e.g. `4096` or `4G` (default: `4096`).
+- `--timeout SEC`: maximum seconds to wait for a stable screen (default: `240`).
+- `--stable-seconds SEC`: seconds the screen hash must remain unchanged (default: `10`).
+- `--bios`: boot in legacy BIOS mode instead of UEFI/OVMF.
+
 Needs `qemu-system-x86_64` with KVM, OVMF, `qemu-nbd`, `sgdisk`, `sfdisk`,
 `mkntfs`, `mkfs.exfat`, `sshpass`, and sudo for the disks. `E2E_VNC` (default
 `127.0.0.1:1`) is where the VM's display is served; `E2E_SSH_PORT` (2224) the

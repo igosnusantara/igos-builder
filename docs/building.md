@@ -74,7 +74,9 @@ make all PROFILE=base # builder + kernel packages, then the Base/Core live ISO
 | `BUILDER_IMAGE` | `igos-builder` | Podman image name |
 | `ISO`, `IMAGE` | from profile's `IMAGE_NAME` | Target file for `vm`, `iso-vm`, `e2e` |
 | `CONFIG`, `REPOS` | from `PROFILE` | Override `profile.conf` or `repos.d` |
-| `BAYU_REPO_URL` | `https://repo.igos-nusantara.or.id/26/bayu/` | Override external BAYU Desktop repo URL |
+| `BAYU_REPO_URL` | `https://repo.igos-nusantara.or.id/26/bayu/` | Override external BAYU Desktop repo URL for the installed system |
+| `DNF_OFFLINE` | `0` | `iso`: `0` online, `1` cache-first with online fallback, `2` require local `../igos-bayu/out/repo` for Bayu packages while other repos keep cache-first/fallback behavior |
+| `REPO_BAYU` | `../igos-bayu/out/repo` | `iso`: override the local Bayu repository directory |
 | `KERNEL`, `BUILD`, `DIST` | in `build-kernel.sh` | `kernel`: Fedora Koji kernel version, cache key, and `.ign26` dist tag |
 | `WL_BUILD` | in `build-wl.sh` | `kernel`: cache key for `akmod-wl` |
 | `ALMA_MIRROR`, `EPEL_MIRROR` | | `builder`: mirrors for the build container |

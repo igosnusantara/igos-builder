@@ -155,8 +155,9 @@ class Qmp:
 class Vm:
     """QEMU with the live ISO and/or the disks; one at a time."""
 
-    def __init__(self, out, disks, disk_if, bios):
+    def __init__(self, out, disks, disk_if, bios, cpus="4", mem="6G"):
         self.out, self.disks, self.disk_if, self.bios = out, disks, disk_if, bios
+        self.cpus, self.mem = str(cpus), str(mem)
         self.qmp_path = os.path.join(out, "qmp.sock")
         self.vars = os.path.join(out, "vars.fd")
         self.proc = None
@@ -182,7 +183,7 @@ class Vm:
             # A USB stick image, such as Ventoy's with the ISO on it; left unchanged.
             cd = ["-drive", f"file={iso},if=none,id=usb,format=raw,snapshot=on"]
         cmd = ["qemu-system-x86_64", "-name", "bayu-e2e", "-machine", "q35,accel=kvm", "-cpu", "host",
-               "-smp", "4", "-m", "6G", *fw, *cd, *drives,
+               "-smp", self.cpus, "-m", self.mem, *fw, *cd, *drives,
                "-nic", f"user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22",
                "-device", "virtio-vga", "-display", "none", "-vnc", VNC,
                "-device", "qemu-xhci,id=xhci", "-device", "usb-tablet",
@@ -196,8 +197,23 @@ class Vm:
 
     def stop(self):
         if self.proc and self.proc.poll() is None:
-            self.qmp.cmd("quit")
-            self.proc.wait(timeout=30)
+            try:
+                if self.qmp:
+                    self.qmp.cmd("quit")
+                self.proc.wait(timeout=30)
+            except Exception:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait(timeout=5)
+        if self.qmp:
+            try:
+                self.qmp.close()
+            except OSError:
+                pass
+            self.qmp = None
         self.proc = None
 
     def ssh(self, command, account=LIVE, check=False, timeout=240):
@@ -473,17 +489,103 @@ class Test:
         return 0 if self.ok else 1
 
 
+def capture_live_desktop(iso, out_dir, cpus=2, mem="4096", bios=False, timeout=240, stable_seconds=10, min_wait=15):
+    """Boot a live ISO without disks, wait until the screen stabilizes, and save a PNG screenshot."""
+    if not os.path.exists(iso):
+        print(f"FAIL ISO not found: {iso}", flush=True)
+        return 1
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    vm = Vm(out_dir, [], "virtio", bios, cpus=cpus, mem=mem)
+    try:
+        vm.start(iso)
+        start = time.time()
+        deadline = start + timeout
+        # Skip early firmware/GRUB splash changes before tracking stability.
+        time.sleep(min(min_wait, max(0, timeout)))
+        last_hash = None
+        stable_since = None
+        while time.time() < deadline:
+            _, _, rgb = vm.qmp.screen()
+            cur_hash = hashlib.sha1(rgb).hexdigest()
+            now = time.time()
+            if cur_hash != last_hash:
+                last_hash = cur_hash
+                stable_since = now
+            elif now - stable_since >= stable_seconds:
+                shot_path = os.path.join(out_dir, "live-desktop.png")
+                vm.qmp.shot(shot_path)
+                print(f"PASS live desktop screenshot saved: {shot_path} ({now - start:.1f}s)", flush=True)
+                return 0
+            time.sleep(2)
+        timeout_path = os.path.join(out_dir, "live-desktop-timeout.png")
+        try:
+            vm.qmp.shot(timeout_path)
+        except Exception:
+            pass
+        print(f"FAIL live desktop did not stabilize within {timeout}s (saved {timeout_path})", flush=True)
+        return 1
+    finally:
+        vm.stop()
+
+
 def main():
-    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("scenarios", nargs="*", help="default: all")
-    p.add_argument("--iso", default=os.path.join(ROOT, "out", "igos-bayu-live.iso"))
-    p.add_argument("--disk-if", choices=["nvme", "sata", "virtio"])
-    p.add_argument("--explore", action="store_true", help="boot the live ISO with the disks and leave it running")
-    p.add_argument("--list", action="store_true")
+    p = argparse.ArgumentParser(
+        description=(
+            "Pengujian end-to-end installer IGN26 & pengambilan screenshot Live Desktop via QEMU/KVM.\n"
+            "\n"
+            "Mode utama:\n"
+            "  1. Skenario installer (default): membuat disk uji .qcow2, menjalankan instalasi via QMP,\n"
+            "     lalu boot ulang ke sistem terpasang untuk verifikasi.\n"
+            "  2. --explore: boot Live ISO beserta disk uji dan biarkan VM tetap berjalan.\n"
+            "  3. --live-desktop: boot Live ISO tanpa disk, tunggu layar stabil, lalu simpan live-desktop.png."
+        ),
+        epilog=(
+            "Contoh pemakaian:\n"
+            "  tests/installer/e2e.py --list\n"
+            "  tests/installer/e2e.py win-free two-disks --iso out/igos-bayu-live.iso\n"
+            "  tests/installer/e2e.py --explore win-mbr --iso out/igos-bayu-live.iso\n"
+            "  tests/installer/e2e.py --live-desktop --iso out/igos-bayu-live.iso --out-dir out/e2e/bayu-live\n"
+            "  tests/installer/e2e.py --live-desktop --iso out/igos-gnome-live.iso --cpus 2 --mem 4096 --timeout 240 --stable-seconds 10\n"
+            "\n"
+            "Variabel lingkungan:\n"
+            "  E2E_VNC=127.0.0.1:1   alamat VNC display VM (default: 127.0.0.1:1)\n"
+            "  E2E_SSH_PORT=2224     port host untuk forward SSH ke VM (default: 2224)"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("scenarios", nargs="*", help="nama skenario uji installer (default: semua skenario)")
+    p.add_argument("--iso", default=os.path.join(ROOT, "out", "igos-bayu-live.iso"),
+                   help="path ke file Live ISO atau image USB (*.img) (default: out/igos-bayu-live.iso)")
+    p.add_argument("--disk-if", choices=["nvme", "sata", "virtio"],
+                   help="interface disk uji untuk skenario installer (override default skenario)")
+
+    modes = p.add_argument_group("Mode khusus")
+    modes.add_argument("--list", action="store_true", help="tampilkan daftar skenario uji installer lalu keluar")
+    modes.add_argument("--explore", action="store_true",
+                       help="boot Live ISO dengan disk uji dan biarkan VM berjalan tanpa menjalankan tes otomatis")
+    modes.add_argument("--live-desktop", action="store_true",
+                       help="boot Live ISO tanpa disk .qcow2 dan simpan live-desktop.png saat layar stabil")
+
+    live = p.add_argument_group("Opsi mode --live-desktop")
+    live.add_argument("--out-dir", default=os.path.join(OUT, "live-desktop"),
+                      help="direktori output screenshot live-desktop.png (default: out/e2e/live-desktop)")
+    live.add_argument("--cpus", type=int, default=2, help="jumlah vCPU QEMU (default: 2)")
+    live.add_argument("--mem", default="4096", help="ukuran RAM QEMU, mis. 4096 atau 4G (default: 4096)")
+    live.add_argument("--timeout", type=int, default=240,
+                      help="batas waktu maksimum menunggu layar stabil dalam detik (default: 240)")
+    live.add_argument("--stable-seconds", type=int, default=10,
+                      help="durasi layar tidak berubah sebelum screenshot diambil dalam detik (default: 10)")
+    live.add_argument("--bios", action="store_true", help="boot legacy BIOS alih-alih UEFI/OVMF")
     a = p.parse_args()
     if a.list:
         print("\n".join(SCENARIOS))
         return 0
+    if a.live_desktop:
+        return capture_live_desktop(
+            a.iso, a.out_dir, cpus=a.cpus, mem=a.mem, bios=a.bios,
+            timeout=a.timeout, stable_seconds=a.stable_seconds,
+        )
     names = a.scenarios or list(SCENARIOS)
     unknown = [n for n in names if n not in SCENARIOS]
     if unknown:
